@@ -1,2 +1,13 @@
-// Feature module boundary: Authentication (Target: Stage 5)
-export const AUTHENTICATION_FEATURE_STAGE = 5;
+export { AuthProvider } from './AuthContext';
+export { useAuth, type AuthContextValue } from './auth-context';
+export { OnboardingRoute, ProtectedRoute, PublicOnlyRoute } from './RouteGuards';
+export {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  type ForgotPasswordFormValues,
+  type LoginFormValues,
+  type RegisterFormValues,
+  type ResetPasswordFormValues,
+} from './schemas';

@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { loginSchema, registerSchema } from '@/features/authentication/schemas';
+import {
+  createOrganizationOnboardingSchema,
+  joinOrganizationSchema,
+} from '@/features/onboarding/schemas';
+import { mapSupabaseAuthError } from '@/services/auth.service';
+import { slugifyOrganizationName } from '@/services/organization.service';
+
+describe('Stage 5 — Auth & Onboarding Validation', () => {
+  it('validates strong passwords and matching confirmation on registration', () => {
+    const weak = registerSchema.safeParse({
+      fullName: 'Ana Torres',
+      email: 'ana@empresa.com',
+      password: 'short',
+      confirmPassword: 'short',
+    });
+    expect(weak.success).toBe(false);
+
+    const mismatch = registerSchema.safeParse({
+      fullName: 'Ana Torres',
+      email: 'ana@empresa.com',
+      password: 'Password123',
+      confirmPassword: 'Password456',
+    });
+    expect(mismatch.success).toBe(false);
+
+    const valid = registerSchema.safeParse({
+      fullName: 'Ana Torres',
+      email: 'ana@empresa.com',
+      password: 'Password123',
+      confirmPassword: 'Password123',
+    });
+    expect(valid.success).toBe(true);
+  });
+
+  it('rejects malformed email in loginSchema', () => {
+    const res = loginSchema.safeParse({ email: 'not-an-email', password: 'abc' });
+    expect(res.success).toBe(false);
+  });
+
+  it('generates clean lowercase slugs with diacritics removed', () => {
+    expect(slugifyOrganizationName('Grupo Andino & Logística S.A.')).toBe(
+      'grupo-andino-logistica-s-a',
+    );
+    expect(slugifyOrganizationName('  UBIKA   Core 2026  ')).toBe('ubika-core-2026');
+  });
+
+  it('validates complete 3-step onboarding payload and join invitation payload', () => {
+    const orgPayload = createOrganizationOnboardingSchema.safeParse({
+      fullName: 'Carlos Navarro',
+      companyName: 'Norte Operaciones',
+      slug: 'norte-operaciones',
+      companySize: '11-50',
+      industry: 'Logística',
+      department: 'Operaciones',
+      jobTitle: 'COO',
+      painPoints: ['Onboarding lento para nuevos integrantes del equipo'],
+      knowledgeSources: ['Documentos internos (PDF / DOCX / TXT)'],
+      goals: ['Centralizar y consultar procedimientos operativos'],
+    });
+    expect(orgPayload.success).toBe(true);
+
+    const joinPayload = joinOrganizationSchema.safeParse({
+      inviteCode: 'abcd1234efgh5678',
+      fullName: 'Sofía Ruiz',
+      department: 'Operaciones',
+      jobTitle: 'Analista',
+    });
+    expect(joinPayload.success).toBe(true);
+  });
+
+  it('maps Supabase auth errors into friendly localized AppError codes', () => {
+    const invalidCreds = mapSupabaseAuthError({ message: 'Invalid login credentials', status: 400 });
+    expect(invalidCreds.code).toBe('UNAUTHORIZED');
+    expect(invalidCreds.message).toMatch(/incorrectos/i);
+
+    const duplicate = mapSupabaseAuthError({ message: 'User already registered', status: 422 });
+    expect(duplicate.code).toBe('VALIDATION_ERROR');
+  });
+});

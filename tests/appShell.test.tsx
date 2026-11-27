@@ -1,12 +1,78 @@
+import type { Session, User } from '@supabase/supabase-js';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers';
 import { AppRoutes } from '@/app/router';
+import type { AuthContextValue } from '@/features/authentication/auth-context';
 
-function renderAt(initialPath: string) {
+function createAuthState(overrides?: Partial<AuthContextValue>): AuthContextValue {
+  const user = {
+    id: 'user-1',
+    email: 'laura@acme.com',
+    app_metadata: {},
+    user_metadata: { full_name: 'Laura Méndez' },
+    aud: 'authenticated',
+    created_at: '2026-11-27T00:00:00Z',
+  } as User;
+
+  const organization = {
+    id: 'org-1',
+    name: 'Acme Operaciones',
+    slug: 'acme-operaciones',
+    companySize: '11-50',
+    industry: 'Servicios B2B',
+    onboardingMetadata: {
+      knowledge_sources: ['Documentos internos (PDF / DOCX / TXT)', 'Notion / Confluence'],
+    },
+    createdBy: 'user-1',
+    createdAt: '2026-11-27T00:00:00Z',
+    updatedAt: '2026-11-27T00:00:00Z',
+  };
+
+  const membership = {
+    membershipId: 'mem-1',
+    role: 'owner' as const,
+    department: 'Operaciones',
+    joinedAt: '2026-11-27T00:00:00Z',
+    organization,
+  };
+
+  return {
+    isConfigured: true,
+    isLoading: false,
+    isPasswordRecovery: false,
+    session: { user } as Session,
+    user,
+    profile: {
+      id: 'user-1',
+      fullName: 'Laura Méndez',
+      email: 'laura@acme.com',
+      avatarUrl: null,
+      jobTitle: 'COO',
+      department: 'Operaciones',
+      onboardingCompleted: true,
+      defaultOrganizationId: 'org-1',
+      createdAt: '2026-11-27T00:00:00Z',
+      updatedAt: '2026-11-27T00:00:00Z',
+    },
+    memberships: [membership],
+    activeMembership: membership,
+    activeOrganization: organization,
+    activeRole: 'owner',
+    needsOnboarding: false,
+    contextError: null,
+    refreshWorkspaceContext: vi.fn().mockResolvedValue(undefined),
+    switchOrganization: vi.fn().mockResolvedValue(undefined),
+    signOut: vi.fn().mockResolvedValue(undefined),
+    clearPasswordRecovery: vi.fn(),
+    ...overrides,
+  };
+}
+
+function renderAt(initialPath: string, authState: AuthContextValue) {
   return render(
-    <AppProviders>
+    <AppProviders authOverride={authState}>
       <MemoryRouter initialEntries={[initialPath]}>
         <AppRoutes />
       </MemoryRouter>
@@ -14,18 +80,54 @@ function renderAt(initialPath: string) {
   );
 }
 
-describe('UBIKA AppShell & Foundation Routes', () => {
-  it('renders UBIKA brand identity and honest system readiness on root route', () => {
-    renderAt('/');
+describe('UBIKA Route Protection & AppShell', () => {
+  it('redirects unauthenticated users from protected workspace to /auth/login', () => {
+    renderAt(
+      '/',
+      createAuthState({
+        session: null,
+        user: null,
+        profile: null,
+        memberships: [],
+        activeMembership: null,
+        activeOrganization: null,
+        activeRole: null,
+        needsOnboarding: false,
+      }),
+    );
 
-    expect(screen.getByRole('heading', { name: /Tu empresa tiene memoria\./i })).toBeInTheDocument();
-    expect(screen.getByText(/Supabase Platform/i)).toBeInTheDocument();
-    expect(screen.getByText(/Mycelium Graph API \(solo lectura\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sin datos simulados ocultos/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Iniciar sesión/i })).toBeInTheDocument();
   });
 
-  it('renders module specification transparently when visiting /memory', () => {
-    renderAt('/memory');
+  it('redirects authenticated users without organization to /onboarding', () => {
+    renderAt(
+      '/',
+      createAuthState({
+        memberships: [],
+        activeMembership: null,
+        activeOrganization: null,
+        activeRole: null,
+        needsOnboarding: true,
+      }),
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /Configura tu memoria empresarial/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders authenticated workspace with active organization context on root route', () => {
+    renderAt('/', createAuthState());
+
+    expect(
+      screen.getByRole('heading', { name: /Hola, Laura\. Tu empresa tiene memoria\./i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Acme Operaciones/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Mycelium Graph API \(solo lectura\)/i)).toBeInTheDocument();
+  });
+
+  it('renders module specification transparently when visiting /memory while authenticated', () => {
+    renderAt('/memory', createAuthState());
 
     expect(screen.getByRole('heading', { name: /^Memory$/i })).toBeInTheDocument();
     expect(screen.getByText(/Planificado · Etapa 7/i)).toBeInTheDocument();

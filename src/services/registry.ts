@@ -25,14 +25,14 @@ export const SERVICE_REGISTRY: readonly ServiceDescriptor[] = [
     id: 'authentication',
     name: 'Auth Service',
     targetStage: 5,
-    implemented: false,
+    implemented: true,
     responsibility: 'Registro, inicio/cierre de sesión, recuperación y persistencia con Supabase Auth.',
   },
   {
     id: 'organizations',
     name: 'Organization Service',
     targetStage: 5,
-    implemented: false,
+    implemented: true,
     responsibility: 'Creación de organizaciones, onboarding empresarial y aislamiento multi-tenant.',
   },
   {

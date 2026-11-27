@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
+import { AuthProvider } from '@/features/authentication/AuthContext';
+import type { AuthContextValue } from '@/features/authentication/auth-context';
 
 interface AppProvidersProps {
   children: ReactNode;
+  authOverride?: AuthContextValue;
 }
 
-export function AppProviders({ children }: AppProvidersProps) {
+export function AppProviders({ children, authOverride }: AppProvidersProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -25,7 +28,9 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialValue={authOverride}>{children}</AuthProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }
