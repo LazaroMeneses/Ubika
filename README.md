@@ -1,0 +1,63 @@
+# UBIKA — Company Memory Platform (MVP 0.1)
+
+> **"Your company has a memory."** / **"Tu empresa tiene memoria."**  
+> *Connected knowledge. Shared intelligence.*  
+> *Aviso:* El nombre **UBIKA** es provisional y está pendiente de validación legal y de marca.
+
+---
+
+## Estado Actual del Proyecto
+
+- **Etapa 1 (Completada):** Inspección del entorno y auditoría técnica de `mycelium-hq/ai-brain-starter`.
+- **Etapa 2 (Completada):** Arquitectura modular, dependencias, estructura de carpetas y modelo de datos multi-tenant con RLS.
+- **Etapa 3 (Completada):** Base funcional React 19 + TypeScript + Vite 6 + Tailwind CSS v4, tokens visuales UBIKA, layout responsive compatible con Capacitor, validaciones de entorno, adaptador contractual de Mycelium y suite de pruebas Vitest.
+- **Etapa 4 (Completada — código y migraciones):** Entorno `.env.local` configurado con clave pública, conectividad Auth verificada, 4 migraciones SQL versionadas (`supabase/migrations/`), script consolidado (`supabase/DEPLOY_ALL_STAGE4.sql`), políticas RLS en 16 tablas, bucket privado `organization-documents` y cliente TypeScript tipado (`database.types.ts`). *Pendiente ejecutar el SQL en el SQL Editor del proyecto Supabase remoto antes de probar Etapa 5 en vivo.*
+- **Siguiente Etapa (Etapa 5):** Autenticación con Supabase Auth, protección de rutas, onboarding empresarial y creación/incorporación a organizaciones.
+
+---
+
+## Documentación Técnica
+
+- [Arquitectura del sistema](docs/ARCHITECTURE.md)
+- [Modelo de datos y seguridad RLS](docs/DATA_MODEL.md)
+- [Auditoría técnica de Mycelium / AI Brain Starter](docs/MYCELIUM_RESEARCH.md)
+- [Plan de implementación y riesgos](docs/IMPLEMENTATION_PLAN.md)
+
+---
+
+## Instalación y Desarrollo Local
+
+### Requisitos
+- Node.js `>= 22`
+- npm `>= 10` (o pnpm)
+
+### Pasos
+
+```bash
+# 1. Instalar dependencias
+npm install
+
+# 2. Crear archivo de entorno local (no commitear)
+cp .env.example .env.local
+
+# 3. Iniciar servidor de desarrollo
+npm run dev
+```
+
+### Scripts disponibles
+
+| Comando | Descripción |
+|---|---|
+| `npm run dev` | Inicia Vite en modo desarrollo (`http://localhost:5173`). |
+| `npm run typecheck` | Verificación estricta de tipos TypeScript sin emitir archivos. |
+| `npm run lint` | Análisis estático con ESLint + TypeScript ESLint. |
+| `npm run test` | Ejecuta las pruebas unitarias y de componentes con Vitest. |
+| `npm run build` | Compila verificación TypeScript (`tsc -b`) + bundle de producción Vite. |
+| `npm run preview` | Sirve localmente el bundle compilado en `dist/`. |
+
+---
+
+## Variables de Entorno
+
+Consulta [`.env.example`](.env.example).  
+**Regla de seguridad:** Nunca coloques claves privadas (`SUPABASE_SERVICE_ROLE_KEY`, claves de LLM o `MEMORY_API_TOKEN`) en variables `VITE_*`.

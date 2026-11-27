@@ -1,0 +1,27 @@
+# Supabase Project Configuration for UBIKA (MVP 0.1)
+project_id = "vffvefbvfzdjwaactbbl"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = [
+  "http://localhost:5173/**",
+  "capacitor://localhost",
+  "http://localhost"
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
