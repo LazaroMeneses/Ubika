@@ -20,6 +20,8 @@ export interface OrganizationInvitationItem {
   organizationId: string;
   email: string;
   role: OrganizationRole;
+  department: string | null;
+  jobTitle: string | null;
   inviteCode: string;
   expiresAt: string;
   acceptedAt: string | null;
@@ -50,6 +52,8 @@ export interface UpdateOrganizationInput {
 export interface CreateInvitationInput {
   email: string;
   role: Exclude<OrganizationRole, 'owner'>;
+  department: string;
+  jobTitle: string;
 }
 
 function mapUserServiceError(error: { message?: string; code?: string }): AppError {
@@ -311,16 +315,45 @@ export const userService = {
       throw mapUserServiceError(error);
     }
 
-    return (data ?? []).map((inv) => ({
-      id: inv.id,
-      organizationId: inv.organization_id,
-      email: inv.email,
-      role: inv.role,
-      inviteCode: inv.invite_code,
-      expiresAt: inv.expires_at,
-      acceptedAt: inv.accepted_at,
-      createdAt: inv.created_at,
-    }));
+    const rows = data ?? [];
+    if (rows.length === 0) return [];
+
+    // Enrich with Owner-assigned department & jobTitle recorded in activity_logs
+    const invIds = rows.map((r) => r.id);
+    const { data: logs } = await supabase
+      .from('activity_logs')
+      .select('entity_id, metadata')
+      .eq('organization_id', organizationId)
+      .eq('entity_type', 'organization_invitation')
+      .eq('action', 'invitation.created')
+      .in('entity_id', invIds);
+
+    const metaById = new Map<string, { department: string | null; jobTitle: string | null }>();
+    for (const log of logs ?? []) {
+      if (log.entity_id && log.metadata && typeof log.metadata === 'object' && !Array.isArray(log.metadata)) {
+        const m = log.metadata as Record<string, unknown>;
+        metaById.set(log.entity_id, {
+          department: typeof m.department === 'string' && m.department.trim() ? m.department.trim() : null,
+          jobTitle: typeof m.job_title === 'string' && m.job_title.trim() ? m.job_title.trim() : null,
+        });
+      }
+    }
+
+    return rows.map((inv) => {
+      const extra = metaById.get(inv.id);
+      return {
+        id: inv.id,
+        organizationId: inv.organization_id,
+        email: inv.email,
+        role: inv.role,
+        department: extra?.department ?? null,
+        jobTitle: extra?.jobTitle ?? null,
+        inviteCode: inv.invite_code,
+        expiresAt: inv.expires_at,
+        acceptedAt: inv.accepted_at,
+        createdAt: inv.created_at,
+      };
+    });
   },
 
   async createOrganizationInvitation(
@@ -330,6 +363,8 @@ export const userService = {
   ): Promise<OrganizationInvitationItem> {
     const supabase = getSupabaseClient();
     const normalizedEmail = input.email.trim().toLowerCase();
+    const cleanDepartment = input.department.trim();
+    const cleanJobTitle = input.jobTitle.trim();
 
     const { data, error } = await supabase
       .from('organization_invitations')
@@ -352,7 +387,12 @@ export const userService = {
       action: 'invitation.created',
       entity_type: 'organization_invitation',
       entity_id: data.id,
-      metadata: { email: normalizedEmail, role: input.role },
+      metadata: {
+        email: normalizedEmail,
+        role: input.role,
+        department: cleanDepartment,
+        job_title: cleanJobTitle,
+      },
     });
 
     return {
@@ -360,6 +400,8 @@ export const userService = {
       organizationId: data.organization_id,
       email: data.email,
       role: data.role,
+      department: cleanDepartment,
+      jobTitle: cleanJobTitle,
       inviteCode: data.invite_code,
       expiresAt: data.expires_at,
       acceptedAt: data.accepted_at,

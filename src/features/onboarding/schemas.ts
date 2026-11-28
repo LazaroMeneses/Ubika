@@ -58,9 +58,6 @@ export const joinOrganizationSchema = z.object({
     .string()
     .trim()
     .min(8, 'Ingresa un código de invitación válido.'),
-  fullName: z.string().trim().min(2, 'Ingresa tu nombre completo.').max(120),
-  department: z.string().trim().max(120).optional(),
-  jobTitle: z.string().trim().max(120).optional(),
 });
 
 export type CreateOrganizationOnboardingForm = z.infer<

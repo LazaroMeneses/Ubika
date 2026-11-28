@@ -27,13 +27,12 @@ import {
   ROLE_LABELS,
   ROLE_PERMISSION_MATRIX,
   canEditEmployeeProfiles,
-  canManageMembers,
   formatShortDate,
 } from '@/utils/format';
 
 const INVITE_ROLE_OPTIONS: readonly SelectOption[] = [
   { value: 'member', label: 'Miembro — crea y consulta conocimiento' },
-  { value: 'admin', label: 'Admin — administra organización e invitaciones' },
+  { value: 'admin', label: 'Admin — administra datos y fuentes' },
   { value: 'viewer', label: 'Lector — solo lectura y asistente' },
 ];
 
@@ -46,11 +45,10 @@ const OWNER_ROLE_OPTIONS: SelectOption[] = [
 
 export function TeamAndRolesSection() {
   const { user, activeOrganization, activeRole, refreshWorkspaceContext } = useAuth();
-  const isManager = canManageMembers(activeRole);
   const isOwner = canEditEmployeeProfiles(activeRole);
 
   const membersQuery = useOrganizationMembers(activeOrganization?.id);
-  const invitationsQuery = useOrganizationInvitations(activeOrganization?.id, isManager);
+  const invitationsQuery = useOrganizationInvitations(activeOrganization?.id, isOwner);
 
   const updateRoleMutation = useUpdateMemberRoleMutation();
   const updateEmployeeProfileMutation = useUpdateEmployeeProfileMutation();
@@ -60,6 +58,8 @@ export function TeamAndRolesSection() {
 
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'member' | 'viewer'>('member');
+  const [inviteDepartment, setInviteDepartment] = useState('Operaciones');
+  const [inviteJobTitle, setInviteJobTitle] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{
     type: 'success' | 'danger';
@@ -169,11 +169,16 @@ export function TeamAndRolesSection() {
 
   async function handleInviteSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activeOrganization || !user) return;
+    if (!activeOrganization || !user || !isOwner) return;
     setInviteError(null);
     setActionFeedback(null);
 
-    const parsed = inviteMemberSchema.safeParse({ email: inviteEmail, role: inviteRole });
+    const parsed = inviteMemberSchema.safeParse({
+      email: inviteEmail,
+      role: inviteRole,
+      department: inviteDepartment,
+      jobTitle: inviteJobTitle,
+    });
     if (!parsed.success) {
       setInviteError(parsed.error.issues[0]?.message ?? 'Datos inválidos.');
       return;
@@ -186,9 +191,10 @@ export function TeamAndRolesSection() {
         input: parsed.data,
       });
       setInviteEmail('');
+      setInviteJobTitle('');
       setActionFeedback({
         type: 'success',
-        message: `Invitación generada para ${created.email}. Comparte el código ${created.inviteCode} para que se una desde /onboarding.`,
+        message: `Invitación generada para ${created.email} (${parsed.data.department} · ${parsed.data.jobTitle}). Comparte el código ${created.inviteCode} para que ingrese directo.`,
       });
     } catch (error) {
       setInviteError(toAppError(error).message);
@@ -430,8 +436,8 @@ export function TeamAndRolesSection() {
         </SideDrawer>
       )}
 
-      {/* Invitations (Owner/Admin only) */}
-      {isManager && (
+      {/* Invitations (Strictly Owner only) */}
+      {isOwner && (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -439,14 +445,14 @@ export function TeamAndRolesSection() {
               <CardTitle>Invitar miembros</CardTitle>
             </div>
             <CardDescription>
-              Genera un código de invitación único (válido por 7 días) vinculado al correo del
-              colaborador. El invitado podrá usarlo al registrarse o desde{' '}
-              <code>/onboarding?mode=new</code>.
+              Define el correo, rol, departamento y cargo del nuevo integrante. Al ingresar el
+              código en <code>/onboarding</code>, entrará automáticamente con estos datos sin poder
+              modificarlos.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <form onSubmit={handleInviteSubmit} className="grid gap-3 sm:grid-cols-12" noValidate>
-              <div className="sm:col-span-5">
+            <form onSubmit={handleInviteSubmit} className="space-y-4" noValidate>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Input
                   label="Correo del invitado"
                   name="inviteEmail"
@@ -456,10 +462,8 @@ export function TeamAndRolesSection() {
                   onChange={(e) => setInviteEmail(e.target.value)}
                   disabled={createInvitationMutation.isPending}
                 />
-              </div>
-              <div className="sm:col-span-4">
                 <Select
-                  label="Rol asignado"
+                  label="Rol de permisos en UBIKA"
                   name="inviteRole"
                   value={inviteRole}
                   onChange={(e) =>
@@ -468,14 +472,30 @@ export function TeamAndRolesSection() {
                   options={INVITE_ROLE_OPTIONS}
                   disabled={createInvitationMutation.isPending}
                 />
+                <Select
+                  label="Departamento asignado"
+                  name="inviteDepartment"
+                  value={inviteDepartment}
+                  onChange={(e) => setInviteDepartment(e.target.value)}
+                  options={DEPARTMENT_OPTIONS}
+                  disabled={createInvitationMutation.isPending}
+                />
+                <Input
+                  label="Cargo / función en la empresa"
+                  name="inviteJobTitle"
+                  placeholder="Ej. Analista de Operaciones, Desarrollador..."
+                  value={inviteJobTitle}
+                  onChange={(e) => setInviteJobTitle(e.target.value)}
+                  disabled={createInvitationMutation.isPending}
+                />
               </div>
-              <div className="flex items-end sm:col-span-3">
+              <div className="flex justify-end">
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="w-full sm:w-auto"
                   isLoading={createInvitationMutation.isPending}
                 >
-                  Generar código
+                  Generar código de invitación
                 </Button>
               </div>
             </form>
@@ -509,6 +529,7 @@ export function TeamAndRolesSection() {
                               {inv.email}
                             </span>
                             <Badge variant="neutral">{ROLE_LABELS[inv.role]}</Badge>
+                            {inv.department && <Badge variant="info">{inv.department}</Badge>}
                             {isAccepted ? (
                               <Badge variant="verified">Aceptada</Badge>
                             ) : isExpired ? (
@@ -517,6 +538,9 @@ export function TeamAndRolesSection() {
                               <Badge variant="warning">Pendiente</Badge>
                             )}
                           </div>
+                          {inv.jobTitle && (
+                            <p className="text-xs text-ink-secondary">Cargo: {inv.jobTitle}</p>
+                          )}
                           {!isAccepted && (
                             <p className="break-all font-mono text-[11px] text-ink-muted">
                               Código: <span className="text-navy">{inv.inviteCode}</span> · Expira{' '}

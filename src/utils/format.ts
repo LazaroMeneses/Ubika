@@ -9,8 +9,8 @@ export const ROLE_LABELS: Record<OrganizationRole, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<OrganizationRole, string> = {
   owner:
-    'Control total de la organización, perfiles/departamentos de empleados, roles, fuentes y eliminación.',
-  admin: 'Administra datos de la organización, invita miembros y modera documentos y fuentes.',
+    'Control total de la organización, invitaciones, perfiles/departamentos de empleados, roles, fuentes y eliminación.',
+  admin: 'Administra datos de la organización y modera documentos y fuentes.',
   member: 'Sube documentos, consulta el asistente y gestiona proyectos, decisiones y procesos.',
   viewer: 'Acceso de solo lectura a la memoria empresarial y consultas al asistente.',
 };
@@ -69,14 +69,14 @@ export const ROLE_PERMISSION_MATRIX: readonly RolePermissionRow[] = [
     viewer: false,
   },
   {
-    capability: 'Editar datos de la organización e invitar nuevos miembros',
+    capability: 'Editar datos generales de la organización',
     owner: true,
     admin: true,
     member: false,
     viewer: false,
   },
   {
-    capability: 'Modificar perfil laboral, cargo, departamento y rol de los empleados',
+    capability: 'Invitar empleados y definir/modificar su perfil, cargo, departamento y rol',
     owner: true,
     admin: false,
     member: false,

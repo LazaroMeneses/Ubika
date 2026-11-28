@@ -31,6 +31,16 @@ export const inviteMemberSchema = z.object({
   role: z.enum(['admin', 'member', 'viewer'], {
     errorMap: () => ({ message: 'Selecciona un rol válido para la invitación.' }),
   }),
+  department: z
+    .string()
+    .trim()
+    .min(2, 'Selecciona el departamento al que pertenecerá el miembro.')
+    .max(120, 'El departamento no puede superar 120 caracteres.'),
+  jobTitle: z
+    .string()
+    .trim()
+    .min(2, 'Indica el cargo o función que desempeñará este miembro.')
+    .max(120, 'El cargo no puede superar 120 caracteres.'),
 });
 
 export const changePasswordSchema = z

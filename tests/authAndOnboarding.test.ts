@@ -65,11 +65,9 @@ describe('Stage 5 — Auth & Onboarding Validation', () => {
 
     const joinPayload = joinOrganizationSchema.safeParse({
       inviteCode: 'abcd1234efgh5678',
-      fullName: 'Sofía Ruiz',
-      department: 'Operaciones',
-      jobTitle: 'Analista',
     });
     expect(joinPayload.success).toBe(true);
+    expect(joinOrganizationSchema.safeParse({ inviteCode: 'corto' }).success).toBe(false);
   });
 
   it('maps Supabase auth errors into friendly localized AppError codes', () => {

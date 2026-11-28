@@ -1881,3 +1881,20 @@ $$;
 GRANT EXECUTE ON FUNCTION public.owner_update_member_profile(
   UUID, UUID, TEXT, TEXT, TEXT, public.organization_role
 ) TO authenticated;
+
+
+ALTER TABLE public.organization_invitations
+  ADD COLUMN IF NOT EXISTS department TEXT CHECK (department IS NULL OR char_length(department) <= 120),
+  ADD COLUMN IF NOT EXISTS job_title TEXT CHECK (job_title IS NULL OR char_length(job_title) <= 120);
+
+DROP POLICY IF EXISTS "invitations_insert_admins" ON public.organization_invitations;
+DROP POLICY IF EXISTS "invitations_insert_owner_only" ON public.organization_invitations;
+CREATE POLICY "invitations_insert_owner_only"
+  ON public.organization_invitations FOR INSERT TO authenticated
+  WITH CHECK (public.has_org_role(organization_id, ARRAY['owner']::public.organization_role[]));
+
+DROP POLICY IF EXISTS "invitations_delete_admins" ON public.organization_invitations;
+DROP POLICY IF EXISTS "invitations_delete_owner_only" ON public.organization_invitations;
+CREATE POLICY "invitations_delete_owner_only"
+  ON public.organization_invitations FOR DELETE TO authenticated
+  USING (public.has_org_role(organization_id, ARRAY['owner']::public.organization_role[]));

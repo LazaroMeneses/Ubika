@@ -159,11 +159,25 @@ describe('Stage 6 — RBAC, Schemas, Activity Labels & Settings UI', () => {
       }).success,
     ).toBe(true);
 
-    expect(inviteMemberSchema.safeParse({ email: 'bad-email', role: 'member' }).success).toBe(
-      false,
-    );
+    expect(
+      inviteMemberSchema.safeParse({
+        email: 'bad-email',
+        role: 'member',
+        department: 'Operaciones',
+        jobTitle: 'Analista',
+      }).success,
+    ).toBe(false);
+    // Missing Owner-defined department or jobTitle must fail
     expect(
       inviteMemberSchema.safeParse({ email: 'nuevo@norte.com', role: 'admin' }).success,
+    ).toBe(false);
+    expect(
+      inviteMemberSchema.safeParse({
+        email: 'nuevo@norte.com',
+        role: 'admin',
+        department: 'Operaciones',
+        jobTitle: 'Coordinador Operativo',
+      }).success,
     ).toBe(true);
   });
 
@@ -235,6 +249,7 @@ describe('Stage 6 — RBAC, Schemas, Activity Labels & Settings UI', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Usuarios y roles/i }));
     expect(await screen.findByText(/Sofía Ruiz/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Invitar miembros/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Editar perfil de Sofía Ruiz/i })).toBeNull();
     expect(screen.queryByLabelText(/Cambiar rol de Sofía Ruiz/i)).toBeNull();
   });

@@ -173,7 +173,6 @@ export function OnboardingPage() {
 
     const parsed = joinOrganizationSchema.safeParse({
       inviteCode,
-      fullName,
     });
 
     if (!parsed.success) {
@@ -592,8 +591,9 @@ export function OnboardingPage() {
                 {submitError && <Alert variant="danger">{submitError}</Alert>}
 
                 <Alert variant="info">
-                  El código debe corresponder a una invitación activa emitida para{' '}
-                  <strong>{user?.email}</strong> por un administrador de la organización.
+                  Ingresa el código emitido para <strong>{user?.email}</strong>. El{' '}
+                  <strong>Owner</strong> de la empresa ya configuró tu rol, departamento y cargo
+                  oficial.
                 </Alert>
 
                 <Input
@@ -604,16 +604,6 @@ export function OnboardingPage() {
                   onChange={(e) => setInviteCode(e.target.value)}
                   error={fieldErrors.inviteCode}
                   disabled={isSubmitting}
-                />
-
-                <Input
-                  label="Tu nombre completo"
-                  name="joinFullName"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  error={fieldErrors.fullName}
-                  disabled={isSubmitting}
-                  helperText="El Owner de la organización asignará tu departamento y cargo oficial tras unirte."
                 />
 
                 <div className="pt-2">

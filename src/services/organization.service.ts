@@ -2,6 +2,7 @@ import { getSupabaseClient } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/database.types';
 import type { Organization, OrganizationRole, Profile } from '@/types/domain';
 import { AppError } from '@/utils/errors';
+import { resolveApiBaseUrl } from './ai.service';
 
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 type OrganizationRow = Database['public']['Tables']['organizations']['Row'];
@@ -30,9 +31,6 @@ export interface CreateOrganizationOnboardingInput {
 
 export interface JoinOrganizationInput {
   inviteCode: string;
-  fullName: string;
-  jobTitle?: string;
-  department?: string;
 }
 
 function mapProfileRow(row: ProfileRow): Profile {
@@ -230,12 +228,64 @@ export const organizationService = {
 
   async joinOrganizationByInviteCode(input: JoinOrganizationInput): Promise<void> {
     const supabase = getSupabaseClient();
+    const cleanCode = input.inviteCode.trim();
+
+    // Primary path: Server API applies Owner-preassigned role, department, and jobTitle atomically
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+
+    if (accessToken) {
+      try {
+        const base = resolveApiBaseUrl();
+        const res = await fetch(`${base}/api/member-profile`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            action: 'accept_invitation',
+            inviteCode: cleanCode,
+          }),
+        });
+
+        if (res.ok) {
+          return;
+        }
+
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        // Only fall back to direct RPC if server route is unconfigured (503)
+        if (res.status !== 503) {
+          if (res.status === 404) {
+            throw new AppError(
+              'NOT_FOUND',
+              errBody.error || 'Invitación inválida, expirada o ya utilizada.',
+            );
+          }
+          if (res.status === 403) {
+            throw new AppError(
+              'FORBIDDEN',
+              errBody.error || 'Este código de invitación pertenece a otro correo electrónico.',
+            );
+          }
+          throw new AppError(
+            'VALIDATION_ERROR',
+            errBody.error || 'No fue posible validar el código de invitación.',
+          );
+        }
+      } catch (err) {
+        if (err instanceof AppError) {
+          throw err;
+        }
+        // Network error in offline/test fallback: try Supabase RPC below
+      }
+    }
 
     const { error } = await supabase.rpc('accept_organization_invitation', {
-      p_invite_code: input.inviteCode.trim(),
-      p_full_name: input.fullName.trim(),
-      p_job_title: input.jobTitle?.trim() || '',
-      p_department: input.department?.trim() || '',
+      p_invite_code: cleanCode,
+      p_full_name: '',
+      p_job_title: '',
+      p_department: '',
     });
 
     if (error) {
