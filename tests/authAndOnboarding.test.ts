@@ -77,5 +77,15 @@ describe('Stage 5 — Auth & Onboarding Validation', () => {
 
     const duplicate = mapSupabaseAuthError({ message: 'User already registered', status: 422 });
     expect(duplicate.code).toBe('VALIDATION_ERROR');
+
+    const emailRate = mapSupabaseAuthError({ message: 'email rate limit exceeded', status: 429 });
+    expect(emailRate.status).toBe(429);
+    expect(emailRate.message).toMatch(/Custom SMTP/i);
+
+    const cooldown = mapSupabaseAuthError({
+      message: 'For security purposes, you can only request this after 42 seconds.',
+      status: 429,
+    });
+    expect(cooldown.message).toContain('42 segundos');
   });
 });

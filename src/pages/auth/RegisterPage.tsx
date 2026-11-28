@@ -19,7 +19,29 @@ export function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
+  const [resendFeedback, setResendFeedback] = useState<{
+    type: 'success' | 'danger';
+    message: string;
+  } | null>(null);
+  const [isResending, setIsResending] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleResendEmail() {
+    if (!confirmationEmail) return;
+    setResendFeedback(null);
+    setIsResending(true);
+    try {
+      await authService.resendSignupConfirmation(confirmationEmail);
+      setResendFeedback({
+        type: 'success',
+        message: `Reenviamos el enlace de verificación a ${confirmationEmail}. Revisa también Spam o Todos.`,
+      });
+    } catch (error) {
+      setResendFeedback({ type: 'danger', message: toAppError(error).message });
+    } finally {
+      setIsResending(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,12 +111,24 @@ export function RegisterPage() {
             Enviamos un enlace de verificación a <strong>{confirmationEmail}</strong>. Una vez
             confirmado tu correo, podrás iniciar sesión y completar el onboarding empresarial.
           </Alert>
-          <Link
-            to="/auth/login"
-            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-navy px-4 text-sm font-medium text-cloud hover:bg-navy-soft"
-          >
-            Ir a iniciar sesión
-          </Link>
+          {resendFeedback && <Alert variant={resendFeedback.type}>{resendFeedback.message}</Alert>}
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => void handleResendEmail()}
+              isLoading={isResending}
+            >
+              Reenviar correo de verificación
+            </Button>
+            <Link
+              to="/auth/login"
+              className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-navy px-4 text-sm font-medium text-cloud hover:bg-navy-soft"
+            >
+              Ir a iniciar sesión
+            </Link>
+          </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>

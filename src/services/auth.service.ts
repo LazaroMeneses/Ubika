@@ -61,10 +61,25 @@ export function mapSupabaseAuthError(error: { message?: string; status?: number 
       { status: error.status },
     );
   }
+  if (raw.includes('email rate limit exceeded') || raw.includes('over_email_send_rate_limit')) {
+    return new AppError(
+      'NETWORK_ERROR',
+      'Supabase alcanzó el límite de envío de correos. Verifica que Custom SMTP esté activo en Supabase (Authentication → SMTP Settings) y sube el límite en Rate Limits.',
+      { status: 429 },
+    );
+  }
+  const waitSecondsMatch = raw.match(/after\s+(\d+)\s+seconds?/i);
+  if (waitSecondsMatch) {
+    return new AppError(
+      'NETWORK_ERROR',
+      `Por seguridad de Supabase, espera ${waitSecondsMatch[1]} segundos antes de solicitar otro correo para esta dirección.`,
+      { status: 429 },
+    );
+  }
   if (raw.includes('rate limit') || raw.includes('too many requests')) {
     return new AppError(
       'NETWORK_ERROR',
-      'Has realizado demasiados intentos. Espera unos minutos antes de volver a intentarlo.',
+      'Supabase bloqueó temporalmente la petición por límite de frecuencia (429). Espera unos minutos o amplía el límite en Supabase → Authentication → Rate Limits.',
       { status: 429 },
     );
   }
@@ -116,11 +131,38 @@ export const authService = {
       throw mapSupabaseAuthError(error);
     }
 
+    // Supabase returns a user with empty identities[] (and sends NO email) when the email is already registered
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        'Ya existe una cuenta registrada con este correo electrónico. Inicia sesión o usa "¿Olvidaste tu contraseña?".',
+        { status: 409 },
+      );
+    }
+
     return {
       user: data.user,
       session: data.session,
       requiresEmailConfirmation: Boolean(data.user && !data.session),
     };
+  },
+
+  async resendSignupConfirmation(email: string): Promise<void> {
+    const supabase = getSupabaseClient();
+    const baseUrl = getAuthRedirectBaseUrl();
+    const emailRedirectTo = baseUrl ? `${baseUrl}/auth/login` : undefined;
+
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo,
+      },
+    });
+
+    if (error) {
+      throw mapSupabaseAuthError(error);
+    }
   },
 
   async signIn(input: SignInInput): Promise<{ user: User; session: Session }> {
