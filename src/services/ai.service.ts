@@ -114,13 +114,10 @@ export function resolveApiBaseUrl(): string {
 
   if (typeof window !== 'undefined') {
     const { protocol, hostname } = window.location;
-    // Both Capacitor WebView (`capacitor://localhost`, `http://localhost`) and local Vite dev
-    // (`http://localhost:5173`) don't host Vercel Serverless `/api/*` routes, so call `VITE_APP_URL`.
-    if (
-      (protocol === 'capacitor:' || hostname === 'localhost' || hostname === '127.0.0.1') &&
-      appEnv.appUrl
-    ) {
-      return appEnv.appUrl.replace(/\/+$/, '');
+    // Both Capacitor WebView (`https://localhost`, `capacitor://localhost`, `http://localhost`)
+    // and local Vite dev (`http://localhost:5173`) don't host Vercel Serverless `/api/*` routes.
+    if (protocol === 'capacitor:' || hostname === 'localhost' || hostname === '127.0.0.1') {
+      return (appEnv.appUrl || 'https://ubika-nine.vercel.app').replace(/\/+$/, '');
     }
   }
   return '';

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#101827</color>
+    <color name="colorPrimaryDark">#101827</color>
+    <color name="colorAccent">#3B82F6</color>
+    <color name="ubikaNavy">#101827</color>
+    <color name="ubikaCloud">#F8FAFC</color>
+    <color name="ubikaMint">#19B89A</color>
+</resources>

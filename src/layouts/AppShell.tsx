@@ -238,7 +238,7 @@ export function AppShell() {
         {/* Native-Style 5-Tab Mobile / Android Bottom Navigation */}
         <nav
           aria-label="Navegación rápida móvil"
-          className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 shadow-[0_-4px_20px_-8px_rgba(16,24,39,0.12)] backdrop-blur-md lg:hidden"
+          className="capacitor-hide-on-keyboard safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 shadow-[0_-4px_20px_-8px_rgba(16,24,39,0.12)] backdrop-blur-md lg:hidden"
         >
           <div className="grid grid-cols-5 gap-0.5 px-1.5 py-1.5">
             {mobilePrimaryItems.map((item) => {

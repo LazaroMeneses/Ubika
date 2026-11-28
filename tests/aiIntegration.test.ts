@@ -108,12 +108,18 @@ describe('Gemini API & Vercel Serverless Routes Integration', () => {
     aiHealthHandler({ method: 'POST', headers: {} } as ApiRequest, mock2.res);
     expect(mock2.statusCode).toBe(405);
 
-    // CORS preflight
+    // CORS preflight (Capacitor iOS & Android WebView origins)
     const mock3 = createMockResponse();
     aiHealthHandler({ method: 'OPTIONS', headers: { origin: 'capacitor://localhost' } }, mock3.res);
     expect(mock3.statusCode).toBe(204);
     expect(mock3.headers['Access-Control-Allow-Origin']).toBe('capacitor://localhost');
     expect(mock3.ended).toBe(true);
+
+    const mock4 = createMockResponse();
+    aiHealthHandler({ method: 'OPTIONS', headers: { origin: 'https://localhost' } }, mock4.res);
+    expect(mock4.statusCode).toBe(204);
+    expect(mock4.headers['Access-Control-Allow-Origin']).toBe('https://localhost');
+    expect(mock4.ended).toBe(true);
   });
 
   it('enforces hallucination guard by stripping fabricated citationIds from Gemini responses', async () => {

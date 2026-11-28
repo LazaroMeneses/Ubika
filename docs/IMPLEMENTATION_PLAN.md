@@ -15,7 +15,7 @@
 | **Etapa 9** | Módulos Projects, Decisions y Processes vinculados a documentos y actividad real | Completada | CRUD completo con responsables, pendientes/pasos, vínculos N:M (`project_documents`, `decision_documents`, `process_documents`) con Signed URLs, RBAC y 10/10 servicios implementados |
 | **IA y Copiloto Operativo (Gemini + Vercel API)** | Rutas serverless `/api/*` con Google Gemini (`gemini-flash-lite-latest` + `gemini-embedding-001` 1536-dim `pgvector`), generación de reportes exportables/guardables en Memory y acciones operativas en Projects/Decisions/Processes | Completada | Validación JWT Supabase + rol real en `organization_members`, migración `0007`, ejecución directa bajo RBAC+RLS con confirmación explícita para eliminaciones, filtro anti-alucinación y fallback determinista si falta `GEMINI_API_KEY` |
 | **Eliminación de Cuentas Segura** | Borrado permanente de cuenta en `Settings → Cuenta y seguridad` con verificación directa por contraseña (`/api/account-delete`) | Completada | Migración `0008` (`ON DELETE SET NULL`, `prepare_account_deletion`), verificación de contraseña + `ELIMINAR` sin dependencia de SMTP, purga de Storage y bloqueo si es único Owner de org compartida |
-| **Etapa 10** | Capacitor Android: configuración, áreas seguras, carga de archivos móvil y APK de prueba | Pendiente | `cap sync android` + `./gradlew assembleDebug` usando JDK 21 |
+| **Etapa 10** | Capacitor Android: configuración, ciclo de vida nativo, íconos/splash UBIKA, CORS `https://localhost` y APK de prueba | Completada | `cap sync android` + `.\gradlew.bat assembleDebug` (JDK 21) → `app-debug.apk` (6.95 MB) generado y verificado junto a suite Vitest/ESLint/TS en verde |
 
 ---
 

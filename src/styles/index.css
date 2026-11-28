@@ -37,6 +37,7 @@
 }
 
 @layer base {
+
   html,
   body,
   #root {
@@ -101,4 +102,9 @@
 .safe-px {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Hide fixed mobile bottom navigation cleanly while Android soft keyboard is open */
+body.keyboard-open .capacitor-hide-on-keyboard {
+  display: none !important;
 }
