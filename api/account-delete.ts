@@ -1,29 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  checkRecentOtpVerification,
-  generateSixDigitCode,
-  getEmailDeliveryMode,
-  hashVerificationCode,
-  maskEmail,
-  sendDeletionCompletedEmailResend,
-  sendDeletionVerificationEmailResend,
-  timingSafeMatch,
-} from './_lib/email.js';
-import {
   applyCorsHeaders,
   createSupabaseAdminClient,
   createSupabaseAnonClient,
   readJsonBody,
-  resolveRequestOrigin,
   verifySupabaseCaller,
   type ApiRequest,
   type ApiResponse,
 } from './_lib/http.js';
 
 interface AccountDeleteRequestBody {
-  action?: 'preflight' | 'request' | 'confirm';
+  action?: 'preflight' | 'confirm';
+  currentPassword?: string;
   confirmationText?: string;
-  verificationCode?: string;
 }
 
 interface OrgSummary {
@@ -36,17 +25,6 @@ interface PrepareDeletionRpcResult {
   blocking_organizations?: OrgSummary[];
   deleted_solo_org_names?: string[];
   storage_paths_to_remove?: string[];
-}
-
-interface DeletionRequestRow {
-  id: string;
-  user_id: string;
-  email: string;
-  delivery_method: 'resend' | 'supabase_otp';
-  code_hash: string | null;
-  attempts: number;
-  expires_at: string;
-  created_at: string;
 }
 
 async function inspectUserOrganizations(
@@ -114,7 +92,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const adminClient = createSupabaseAdminClient();
     res.status(200).json({
       configured: Boolean(adminClient),
-      emailDelivery: getEmailDeliveryMode(),
+      verificationMode: 'password',
     });
     return;
   }
@@ -150,9 +128,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const emailDelivery = getEmailDeliveryMode();
-
-  // 1. PREFLIGHT: inspect blocking & solo organizations before requesting email
+  // 1. PREFLIGHT: inspect blocking & solo organizations before confirmation
   if (action === 'preflight') {
     try {
       const { blockingOrganizations, soloOrganizations } = await inspectUserOrganizations(
@@ -163,7 +139,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         canDelete: blockingOrganizations.length === 0,
         blockingOrganizations,
         soloOrganizations,
-        emailDelivery,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No fue posible validar tus organizaciones.';
@@ -172,143 +147,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  // 2. REQUEST: create 15-minute challenge and send a REAL verification email
-  if (action === 'request') {
-    const { blockingOrganizations } = await inspectUserOrganizations(adminClient, userId);
-    if (blockingOrganizations.length > 0) {
-      const names = blockingOrganizations.map((o) => o.name).join(', ');
-      res.status(409).json({
-        code: 'TRANSFER_OWNERSHIP_REQUIRED',
-        error: `Eres el único propietario de ${names} y hay otros miembros activos. Asigna otro propietario (Owner) en Configuración → Usuarios y roles antes de eliminar tu cuenta.`,
-        blockingOrganizations,
-      });
-      return;
-    }
-
-    const { data: profileRow } = await adminClient
-      .from('profiles')
-      .select('full_name')
-      .eq('id', userId)
-      .maybeSingle();
-
-    const fullName = (profileRow?.full_name as string | undefined)?.trim() || email;
-    const origin = resolveRequestOrigin(req);
-    const verifyUrl = `${origin}/settings?tab=account&deleteVerify=1`;
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-
-    // Clear previous pending challenges for this user
-    await adminClient.from('account_deletion_requests').delete().eq('user_id', userId);
-
-    if (emailDelivery === 'resend') {
-      const code = generateSixDigitCode();
-      const codeHash = hashVerificationCode(userId, code);
-
-      const { data: inserted, error: insertErr } = await adminClient
-        .from('account_deletion_requests')
-        .insert({
-          user_id: userId,
-          email,
-          delivery_method: 'resend',
-          code_hash: codeHash,
-          expires_at: expiresAt,
-        })
-        .select('id, created_at, expires_at')
-        .single();
-
-      if (insertErr || !inserted) {
-        res.status(500).json({
-          error:
-            insertErr?.message?.includes('account_deletion_requests')
-              ? 'Ejecuta la migración SQL 0008 (account_deletion_requests) en Supabase antes de solicitar la eliminación.'
-              : 'No fue posible registrar la solicitud de verificación.',
-        });
-        return;
-      }
-
-      try {
-        await sendDeletionVerificationEmailResend({
-          to: email,
-          fullName,
-          code,
-          verifyUrl,
-          expiresMinutes: 15,
-        });
-      } catch (err) {
-        await adminClient.from('account_deletion_requests').delete().eq('id', inserted.id);
-        const msg = err instanceof Error ? err.message : 'Error enviando correo de verificación.';
-        res.status(502).json({ error: msg });
-        return;
-      }
-
-      res.status(200).json({
-        ok: true,
-        deliveryMethod: 'resend',
-        maskedEmail: maskEmail(email),
-        requestedAt: inserted.created_at,
-        expiresAt: inserted.expires_at,
-      });
-      return;
-    }
-
-    // Built-in real email delivery via Supabase Auth OTP / Magic Link
-    const anonClient = createSupabaseAnonClient();
-    if (!anonClient) {
-      res.status(500).json({ error: 'Configuración de Supabase incompleta en el servidor.' });
-      return;
-    }
-
-    const { data: inserted, error: insertErr } = await adminClient
-      .from('account_deletion_requests')
-      .insert({
-        user_id: userId,
-        email,
-        delivery_method: 'supabase_otp',
-        code_hash: null,
-        expires_at: expiresAt,
-      })
-      .select('id, created_at, expires_at')
-      .single();
-
-    if (insertErr || !inserted) {
-      res.status(500).json({
-        error:
-          insertErr?.message?.includes('account_deletion_requests')
-            ? 'Ejecuta la migración SQL 0008 (account_deletion_requests) en Supabase antes de solicitar la eliminación.'
-            : 'No fue posible registrar la solicitud de verificación.',
-      });
-      return;
-    }
-
-    const { error: otpError } = await anonClient.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: false,
-        emailRedirectTo: verifyUrl,
-      },
-    });
-
-    if (otpError) {
-      await adminClient.from('account_deletion_requests').delete().eq('id', inserted.id);
-      const isRateLimit = otpError.message.toLowerCase().includes('rate') || otpError.status === 429;
-      res.status(isRateLimit ? 429 : 502).json({
-        error: isRateLimit
-          ? 'Has solicitado demasiados correos de verificación. Espera unos minutos antes de intentar de nuevo.'
-          : `No se pudo enviar el correo de verificación: ${otpError.message}`,
-      });
-      return;
-    }
-
-    res.status(200).json({
-      ok: true,
-      deliveryMethod: 'supabase_otp',
-      maskedEmail: maskEmail(email),
-      requestedAt: inserted.created_at,
-      expiresAt: inserted.expires_at,
-    });
-    return;
-  }
-
-  // 3. CONFIRM: verify email challenge + delete solo orgs/storage + permanently delete auth.users
+  // 2. CONFIRM: verify current password + ELIMINAR text -> cleanup solo orgs & delete auth.users
   if (action === 'confirm') {
     const confirmationText = body?.confirmationText?.trim().toUpperCase();
     if (confirmationText !== 'ELIMINAR') {
@@ -318,84 +157,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    const { data: reqRow, error: reqErr } = await adminClient
-      .from('account_deletion_requests')
-      .select('*')
-      .eq('user_id', userId)
-      .gt('expires_at', new Date().toISOString())
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (reqErr || !reqRow) {
+    const currentPassword = body?.currentPassword ?? '';
+    if (currentPassword.length === 0) {
       res.status(400).json({
-        error:
-          'No hay una verificación por correo vigente (expira a los 15 minutos). Solicita un nuevo correo de verificación.',
+        error: 'Ingresa tu contraseña actual para confirmar la eliminación de tu cuenta.',
       });
       return;
     }
 
-    const deletionReq = reqRow as DeletionRequestRow;
-
-    if (deletionReq.attempts >= 5) {
-      await adminClient.from('account_deletion_requests').delete().eq('id', deletionReq.id);
-      res.status(429).json({
-        error: 'Superaste el máximo de intentos de verificación. Solicita un nuevo correo.',
-      });
+    const anonClient = createSupabaseAnonClient();
+    if (!anonClient) {
+      res.status(500).json({ error: 'Configuración de Supabase incompleta en el servidor.' });
       return;
     }
 
-    const cleanCode = (body?.verificationCode ?? '').replace(/\s+/g, '');
-    let emailVerified = false;
+    const { data: signInData, error: signInErr } = await anonClient.auth.signInWithPassword({
+      email,
+      password: currentPassword,
+    });
 
-    if (deletionReq.delivery_method === 'resend') {
-      if (cleanCode.length === 6 && deletionReq.code_hash) {
-        const candidateHash = hashVerificationCode(userId, cleanCode);
-        emailVerified = timingSafeMatch(deletionReq.code_hash, candidateHash);
-      }
-    } else {
-      // Supabase OTP mode: verified via freshly clicked email link (JWT `amr` otp >= requestedAt)
-      // OR by entering the 6-digit OTP token from the verification email
-      if (checkRecentOtpVerification(authCheck.caller.userJwt, deletionReq.created_at)) {
-        emailVerified = true;
-      } else if (cleanCode.length >= 6) {
-        const anonClient = createSupabaseAnonClient();
-        if (anonClient) {
-          const { data: verifyData, error: verifyErr } = await anonClient.auth.verifyOtp({
-            email,
-            token: cleanCode,
-            type: 'email',
-          });
-          if (!verifyErr && verifyData.user?.id === userId) {
-            emailVerified = true;
-          }
-        }
-      }
-    }
-
-    if (!emailVerified) {
-      await adminClient
-        .from('account_deletion_requests')
-        .update({ attempts: deletionReq.attempts + 1 })
-        .eq('id', deletionReq.id);
-
+    if (signInErr || signInData.user?.id !== userId) {
       res.status(403).json({
-        code: 'EMAIL_VERIFICATION_REQUIRED',
-        error:
-          deletionReq.delivery_method === 'resend'
-            ? 'Código de verificación incorrecto. Revisa el código de 6 dígitos enviado a tu correo.'
-            : 'Verificación de correo pendiente o código inválido. Abre el enlace que enviamos a tu buzón o ingresa el código recibido en tu correo.',
+        code: 'INVALID_PASSWORD',
+        error: 'La contraseña actual es incorrecta. Verifícala e inténtalo nuevamente.',
       });
       return;
     }
-
-    // Fetch user's name before permanent deletion for final confirmation email
-    const { data: profileBefore } = await adminClient
-      .from('profiles')
-      .select('full_name')
-      .eq('id', userId)
-      .maybeSingle();
-    const fullName = (profileBefore?.full_name as string | undefined)?.trim() || email;
 
     // Atomically validate sole-owner constraints and clean up solo organizations
     const { data: prepData, error: prepErr } = await adminClient.rpc('prepare_account_deletion', {
@@ -433,7 +220,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         .remove(storagePaths.slice(i, i + 100));
     }
 
-    // Permanently delete the user from Supabase Auth (cascades profiles, memberships, deletion requests)
+    // Permanently delete the user from Supabase Auth (cascades profiles & memberships)
     const { error: deleteErr } = await adminClient.auth.admin.deleteUser(userId);
     if (deleteErr) {
       res.status(500).json({
@@ -442,21 +229,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    // Send final confirmation email if Resend is active
-    const confirmationEmailSent = await sendDeletionCompletedEmailResend({
-      to: email,
-      fullName,
-      deletedAtIso: new Date().toISOString(),
-    });
-
     res.status(200).json({
       ok: true,
       deletedEmail: email,
       deletedSoloOrgNames: prep.deleted_solo_org_names ?? [],
-      confirmationEmailSent,
     });
     return;
   }
 
-  res.status(400).json({ error: 'Acción inválida. Usa preflight, request o confirm.' });
+  res.status(400).json({ error: 'Acción inválida. Usa preflight o confirm.' });
 }

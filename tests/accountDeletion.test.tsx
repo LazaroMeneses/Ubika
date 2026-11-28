@@ -2,13 +2,6 @@ import type { Session, User } from '@supabase/supabase-js';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  checkRecentOtpVerification,
-  generateSixDigitCode,
-  hashVerificationCode,
-  maskEmail,
-  timingSafeMatch,
-} from '../api/_lib/email';
 import type { ApiRequest, ApiResponse } from '../api/_lib/http';
 import accountDeleteHandler from '../api/account-delete';
 import { AppProviders } from '@/app/providers';
@@ -20,17 +13,9 @@ vi.mock('@/services/account.service', () => ({
   accountService: {
     getDeletionStatus: vi.fn(),
     preflightDeletion: vi.fn(),
-    requestDeletionEmail: vi.fn(),
     confirmDeletion: vi.fn(),
-    hasRecentEmailOtpSession: vi.fn(),
   },
 }));
-
-function buildMockJwt(payload: Record<string, unknown>): string {
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  return `${header}.${body}.signature`;
-}
 
 function createMockResponse(): {
   res: ApiResponse;
@@ -135,58 +120,26 @@ function buildAuth(): AuthContextValue {
   };
 }
 
-describe('Account Deletion with Real Email Verification', () => {
+describe('Direct Account Deletion (Password + ELIMINAR Confirmation)', () => {
   const originalEnv = { ...process.env };
 
   afterEach(() => {
     process.env = { ...originalEnv };
-    sessionStorage.clear();
     vi.clearAllMocks();
   });
 
-  it('generates 6-digit verification codes, hashes securely, masks emails, and checks OTP amr timestamps', () => {
-    const code = generateSixDigitCode();
-    expect(code).toMatch(/^\d{6}$/);
-
-    const hashA = hashVerificationCode('user-1', code);
-    const hashB = hashVerificationCode('user-1', code);
-    const hashWrong = hashVerificationCode('user-1', '000000');
-    expect(timingSafeMatch(hashA, hashB)).toBe(true);
-    expect(timingSafeMatch(hashA, hashWrong)).toBe(false);
-
-    expect(maskEmail('elena@empresa.com')).toBe('el***@empresa.com');
-
-    const requestedAtIso = '2026-11-27T20:00:00.000Z';
-    const requestedUnix = Math.floor(Date.parse(requestedAtIso) / 1000);
-
-    const freshOtpJwt = buildMockJwt({
-      amr: [{ method: 'otp', timestamp: requestedUnix + 25 }],
-    });
-    const staleOtpJwt = buildMockJwt({
-      amr: [{ method: 'otp', timestamp: requestedUnix - 120 }],
-    });
-    const passwordOnlyJwt = buildMockJwt({
-      amr: [{ method: 'password', timestamp: requestedUnix + 30 }],
-    });
-
-    expect(checkRecentOtpVerification(freshOtpJwt, requestedAtIso)).toBe(true);
-    expect(checkRecentOtpVerification(staleOtpJwt, requestedAtIso)).toBe(false);
-    expect(checkRecentOtpVerification(passwordOnlyJwt, requestedAtIso)).toBe(false);
-  });
-
-  it('protects /api/account-delete with GET health status, CORS, and strict 401 auth', async () => {
+  it('protects /api/account-delete with GET health status, 405 method guard, and strict 401 auth', async () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     delete process.env.SUPABASE_SECRET_KEY;
-    delete process.env.RESEND_API_KEY;
 
     const getRes = createMockResponse();
     await accountDeleteHandler({ method: 'GET', headers: {} }, getRes.res);
     expect(getRes.statusCode).toBe(200);
-    expect(getRes.body).toEqual({ configured: false, emailDelivery: 'supabase_otp' });
+    expect(getRes.body).toEqual({ configured: false, verificationMode: 'password' });
 
     const unauthPost = createMockResponse();
     await accountDeleteHandler(
-      { method: 'POST', headers: {}, body: { action: 'request' } } as ApiRequest,
+      { method: 'POST', headers: {}, body: { action: 'confirm' } } as ApiRequest,
       unauthPost.res,
     );
     expect(unauthPost.statusCode).toBe(401);
@@ -196,25 +149,21 @@ describe('Account Deletion with Real Email Verification', () => {
     expect(badMethod.statusCode).toBe(405);
   });
 
-  it('opens Settings -> Cuenta y seguridad via ?tab=account and triggers verification email before deletion', async () => {
+  it('opens Settings -> Cuenta y seguridad via ?tab=account and requires password + ELIMINAR', async () => {
     vi.mocked(accountService.getDeletionStatus).mockResolvedValue({
       configured: true,
-      emailDelivery: 'supabase_otp',
+      verificationMode: 'password',
       reachable: true,
     });
     vi.mocked(accountService.preflightDeletion).mockResolvedValue({
       canDelete: true,
       blockingOrganizations: [],
       soloOrganizations: [{ id: 'org-del-1', name: 'Vargas Consultoría' }],
-      emailDelivery: 'supabase_otp',
     });
-    vi.mocked(accountService.hasRecentEmailOtpSession).mockResolvedValue(false);
-    vi.mocked(accountService.requestDeletionEmail).mockResolvedValue({
+    vi.mocked(accountService.confirmDeletion).mockResolvedValue({
       ok: true,
-      deliveryMethod: 'supabase_otp',
-      maskedEmail: 'el***@empresa.com',
-      requestedAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      deletedEmail: 'elena@empresa.com',
+      deletedSoloOrgNames: ['Vargas Consultoría'],
     });
 
     render(
@@ -228,14 +177,9 @@ describe('Account Deletion with Real Email Verification', () => {
     expect(await screen.findByText(/Zona de peligro · Eliminar cuenta/i)).toBeInTheDocument();
     expect(await screen.findByText(/Eres el único miembro de/i)).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Solicitar correo de verificación para eliminar cuenta/i }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Eliminar mi cuenta/i }));
 
-    expect(
-      await screen.findByText(/Paso 2 de 2 · Confirmación verificada por correo/i),
-    ).toBeInTheDocument();
-    expect(accountService.requestDeletionEmail).toHaveBeenCalledTimes(1);
+    expect(await screen.findByLabelText(/Contraseña actual/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Escribe ELIMINAR para confirmar/i)).toBeInTheDocument();
   });
 
@@ -260,7 +204,7 @@ describe('Account Deletion with Real Email Verification', () => {
     );
 
     expect(
-      await screen.findByText(/Tu cuenta fue eliminada permanentemente tras verificar tu correo/i),
+      await screen.findByText(/Tu cuenta fue eliminada permanentemente/i),
     ).toBeInTheDocument();
   });
 });

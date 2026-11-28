@@ -23,6 +23,11 @@ jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
 
+[auth.email]
+# Direct account creation without email confirmation for MVP
+enable_signup = true
+enable_confirmations = false
+
 [auth.rate_limit]
 # Allows at least 10+ account creation & sign-in attempts cleanly (apply same values in Supabase Dashboard -> Authentication -> Rate Limits with Custom SMTP enabled)
 email_sent = 60

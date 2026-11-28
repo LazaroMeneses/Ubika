@@ -70,7 +70,7 @@ export function LoginPage() {
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {accountDeleted && (
           <Alert variant="success">
-            Tu cuenta fue eliminada permanentemente tras verificar tu correo electrónico.
+            Tu cuenta fue eliminada permanentemente.
           </Alert>
         )}
         {submitError && <Alert variant="danger">{submitError}</Alert>}
