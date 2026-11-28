@@ -65,11 +65,11 @@ export function SettingsPage() {
         </div>
       </header>
 
-      {/* Responsive Tab Strip */}
+      {/* Responsive Touch-Friendly Tab Strip */}
       <div
         role="tablist"
         aria-label="Secciones de configuración"
-        className="flex gap-1.5 overflow-x-auto border-b border-border-subtle pb-2"
+        className="no-scrollbar flex snap-x gap-1.5 overflow-x-auto border-b border-border-subtle pb-2.5"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -82,10 +82,10 @@ export function SettingsPage() {
               aria-selected={isSelected}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-10 shrink-0 snap-start items-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg',
                 isSelected
                   ? 'bg-navy text-cloud'
-                  : 'text-ink-secondary hover:bg-surface-subtle hover:text-navy',
+                  : 'bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-navy sm:bg-transparent',
               )}
             >
               <Icon className="h-3.5 w-3.5" />

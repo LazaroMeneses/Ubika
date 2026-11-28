@@ -229,7 +229,7 @@ export function TeamAndRolesSection() {
                                 e.target.value as OrganizationRole,
                               )
                             }
-                            className="h-8 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none"
+                            className="h-9 flex-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none sm:h-8 sm:flex-none"
                           >
                             {editableRolesForActor.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -351,7 +351,7 @@ export function TeamAndRolesSection() {
                             )}
                           </div>
                           {!isAccepted && (
-                            <p className="font-mono text-[11px] text-ink-muted">
+                            <p className="break-all font-mono text-[11px] text-ink-muted">
                               Código: <span className="text-navy">{inv.inviteCode}</span> · Expira{' '}
                               {formatShortDate(inv.expiresAt)}
                             </p>

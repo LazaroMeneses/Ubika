@@ -100,6 +100,7 @@ export function MemoryPage() {
         <Button
           variant="secondary"
           size="sm"
+          className="h-10 w-full sm:h-8 sm:w-auto"
           onClick={() => {
             void documentsQuery.refetch();
             void sourcesQuery.refetch();
@@ -115,7 +116,7 @@ export function MemoryPage() {
       <div
         role="tablist"
         aria-label="Vistas del módulo Memory"
-        className="flex gap-1.5 border-b border-border-subtle pb-2"
+        className="grid grid-cols-2 gap-1.5 border-b border-border-subtle pb-2.5 sm:flex"
       >
         <button
           type="button"
@@ -123,10 +124,10 @@ export function MemoryPage() {
           aria-selected={activeTab === 'documents'}
           onClick={() => setActiveTab('documents')}
           className={cn(
-            'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+            'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg',
             activeTab === 'documents'
               ? 'bg-navy text-cloud'
-              : 'text-ink-secondary hover:bg-surface-subtle hover:text-navy',
+              : 'bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-navy sm:bg-transparent',
           )}
         >
           <FileText className="h-3.5 w-3.5" />
@@ -138,10 +139,10 @@ export function MemoryPage() {
           aria-selected={activeTab === 'sources'}
           onClick={() => setActiveTab('sources')}
           className={cn(
-            'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+            'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg',
             activeTab === 'sources'
               ? 'bg-navy text-cloud'
-              : 'text-ink-secondary hover:bg-surface-subtle hover:text-navy',
+              : 'bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-navy sm:bg-transparent',
           )}
         >
           <Database className="h-3.5 w-3.5" />
@@ -164,7 +165,7 @@ export function MemoryPage() {
           )}
 
           {/* Filter Bar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="relative flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
@@ -173,16 +174,16 @@ export function MemoryPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar por título, archivo o etiqueta..."
                 aria-label="Buscar documentos"
-                className="h-9 w-full rounded-lg border border-border-subtle bg-surface pl-9 pr-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
+                className="h-10 w-full rounded-xl border border-border-subtle bg-surface pl-9 pr-3 text-sm text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:h-9 sm:rounded-lg sm:text-xs"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <select
                 aria-label="Filtrar por estado"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | DocumentStatus)}
-                className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none"
+                className="h-10 min-w-0 rounded-xl border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none sm:h-9 sm:rounded-lg"
               >
                 <option value="all">Todos los estados ({statusCounts.total})</option>
                 <option value="indexed">Indexed ({statusCounts.indexed})</option>
@@ -195,7 +196,7 @@ export function MemoryPage() {
                 aria-label="Filtrar por categoría"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none"
+                className="h-10 min-w-0 rounded-xl border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none sm:h-9 sm:rounded-lg"
               >
                 <option value="all">Todas las categorías</option>
                 {DOCUMENT_CATEGORIES.map((cat) => (
@@ -242,11 +243,11 @@ export function MemoryPage() {
                     key={doc.id}
                     type="button"
                     onClick={() => setSelectedDocumentId(doc.id)}
-                    className="flex w-full flex-col gap-2.5 px-5 py-4 text-left transition-colors hover:bg-cloud sm:flex-row sm:items-center sm:justify-between cursor-pointer"
+                    className="flex w-full flex-col gap-2.5 px-4 py-4 text-left transition-colors hover:bg-cloud active:bg-cloud sm:flex-row sm:items-center sm:justify-between sm:px-5 cursor-pointer"
                   >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-navy">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="line-clamp-2 break-words text-sm font-semibold text-navy sm:truncate">
                           {doc.title}
                         </span>
                         <Badge variant={STATUS_BADGE[doc.status]}>
@@ -254,9 +255,9 @@ export function MemoryPage() {
                         </Badge>
                         {doc.category && <Badge variant="neutral">{doc.category}</Badge>}
                       </div>
-                      <p className="truncate font-mono text-[11px] text-ink-muted">
+                      <p className="break-words font-mono text-[11px] text-ink-muted sm:truncate">
                         {doc.fileName} · {formatFileSize(doc.fileSizeBytes)} · {doc.chunkCount}{' '}
-                        fragmentos · Subido por {doc.uploaderName}
+                        fragmentos · {doc.uploaderName}
                       </p>
                       {doc.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1 pt-0.5">
@@ -275,7 +276,7 @@ export function MemoryPage() {
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-3 text-xs text-ink-muted">
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border-subtle/60 pt-2 text-xs text-ink-muted sm:justify-end sm:border-t-0 sm:pt-0">
                       <span className="font-mono text-[11px]">
                         {formatRelativeTime(doc.createdAt)}
                       </span>

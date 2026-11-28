@@ -24,7 +24,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         id={inputId}
         aria-invalid={Boolean(error)}
         className={cn(
-          'block h-10 w-full rounded-lg border bg-surface px-3 text-sm text-navy placeholder:text-neutral-gray transition-colors',
+          'block h-11 w-full rounded-xl border bg-surface px-3 text-base text-navy placeholder:text-neutral-gray transition-colors sm:h-10 sm:rounded-lg sm:text-sm',
           'focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20',
           'disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-muted',
           error ? 'border-danger focus:border-danger focus:ring-danger/20' : 'border-border-subtle',

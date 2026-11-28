@@ -25,7 +25,7 @@ export function StructuredMessageCard({ message }: StructuredMessageCardProps) {
   if (message.senderType === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-2xl rounded-2xl rounded-tr-sm bg-navy px-4 py-3 text-cloud shadow-[var(--shadow-card)]">
+        <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-navy px-3.5 py-2.5 text-cloud shadow-[var(--shadow-card)] sm:max-w-2xl sm:px-4 sm:py-3">
           <div className="mb-1 flex items-center justify-between gap-4 text-[10px] text-neutral-gray">
             <span className="inline-flex items-center gap-1 font-medium">
               <User className="h-3 w-3" />
@@ -33,7 +33,9 @@ export function StructuredMessageCard({ message }: StructuredMessageCardProps) {
             </span>
             <span className="font-mono">{formatRelativeTime(message.createdAt)}</span>
           </div>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+          <p className="break-words whitespace-pre-wrap text-sm leading-relaxed">
+            {message.content}
+          </p>
         </div>
       </div>
     );

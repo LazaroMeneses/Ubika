@@ -151,11 +151,18 @@ export function DocumentInspectorDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <div className="fixed inset-0 bg-navy/40 backdrop-blur-[1px]" onClick={onClose} />
-      <div className="safe-pt safe-pb relative flex h-full w-full max-w-xl flex-col bg-surface shadow-[var(--shadow-elevated)]">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="fixed inset-0 bg-navy/45 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="safe-pb relative flex h-[92dvh] w-full max-w-xl flex-col rounded-t-2xl bg-surface shadow-[var(--shadow-elevated)] sm:safe-pt sm:h-full sm:rounded-none">
+        {/* Mobile Sheet Handle */}
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border-strong sm:hidden" />
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={STATUS_BADGE_VARIANT[doc.status]}>
@@ -165,26 +172,28 @@ export function DocumentInspectorDrawer({
                 {doc.chunkCount} fragmentos
               </span>
             </div>
-            <h2 className="truncate font-sans text-base font-bold text-navy">{doc.title}</h2>
+            <h2 className="line-clamp-2 break-words font-sans text-base font-bold text-navy sm:truncate">
+              {doc.title}
+            </h2>
             <p className="truncate font-mono text-[11px] text-ink-muted">{doc.fileName}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar inspector de documento"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle hover:text-navy cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-surface-subtle hover:text-navy cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Action Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-cloud px-5 py-2.5">
-          <div className="inline-flex rounded-lg border border-border-subtle bg-surface p-0.5">
+        <div className="flex flex-col gap-2.5 border-b border-border-subtle bg-cloud px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 sm:py-2.5">
+          <div className="grid grid-cols-2 rounded-lg border border-border-subtle bg-surface p-0.5 sm:inline-flex">
             <button
               type="button"
               onClick={() => setActiveView('metadata')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
+              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium cursor-pointer sm:h-7 ${
                 activeView === 'metadata'
                   ? 'bg-navy text-cloud'
                   : 'text-ink-secondary hover:text-navy'
@@ -196,7 +205,7 @@ export function DocumentInspectorDrawer({
             <button
               type="button"
               onClick={() => setActiveView('chunks')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
+              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium cursor-pointer sm:h-7 ${
                 activeView === 'chunks'
                   ? 'bg-navy text-cloud'
                   : 'text-ink-secondary hover:text-navy'
@@ -207,10 +216,11 @@ export function DocumentInspectorDrawer({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
             <Button
               variant="secondary"
               size="sm"
+              className="h-9 sm:h-8"
               onClick={() => void handleOpenOriginal()}
               isLoading={isDownloading}
             >
@@ -221,6 +231,7 @@ export function DocumentInspectorDrawer({
               <Button
                 variant="secondary"
                 size="sm"
+                className="h-9 sm:h-8"
                 onClick={() => void handleReprocess()}
                 isLoading={reprocessMutation.isPending}
                 title="Re-extraer texto y regenerar fragmentos"

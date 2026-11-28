@@ -55,11 +55,11 @@ export function DashboardPage() {
   const firstName = profile?.fullName?.trim().split(/\s+/)[0] || 'equipo';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Header & Welcome */}
-      <section className="flex flex-col gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <section className="flex flex-col gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Badge variant="verified">{activeOrganization?.name ?? 'Organización'}</Badge>
             {activeRole && (
               <Badge variant="neutral" className="font-mono">
@@ -68,10 +68,10 @@ export function DashboardPage() {
             )}
             <Badge variant="info">Datos reales en vivo</Badge>
           </div>
-          <h1 className="font-sans text-2xl font-bold tracking-tight text-navy sm:text-3xl">
+          <h1 className="font-sans text-xl font-bold tracking-tight text-navy sm:text-3xl">
             Hola, {firstName}. Tu empresa tiene memoria.
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-secondary">
+          <p className="max-w-2xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
             Estado operativo en tiempo real de{' '}
             <strong className="font-semibold text-navy">
               {activeOrganization?.name ?? 'tu organización'}
@@ -81,10 +81,11 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <Button
             variant="secondary"
             size="sm"
+            className="h-10 sm:h-8"
             onClick={() => void refetch()}
             isLoading={isFetching && !isLoading}
           >
@@ -93,7 +94,7 @@ export function DashboardPage() {
           </Button>
           <Link
             to="/settings"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-navy px-3 text-xs font-medium text-cloud transition-colors hover:bg-navy-soft"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-navy px-3 text-xs font-medium text-cloud transition-colors hover:bg-navy-soft sm:h-8"
           >
             Configurar equipo
             <ArrowRight className="h-3.5 w-3.5" />
@@ -107,8 +108,8 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      {/* Real KPI Summary Strip */}
-      <section aria-label="Resumen de memoria empresarial" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Real KPI Summary Strip (2-col Bento Grid on Mobile, 5-col on Desktop) */}
+      <section aria-label="Resumen de memoria empresarial" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <MetricCard
           icon={<FileText className="h-4 w-4" />}
           label="Documentos"
@@ -160,13 +161,14 @@ export function DashboardPage() {
           }
           isLoading={isLoading}
           to="/settings"
+          className="col-span-2 lg:col-span-1"
         />
       </section>
 
       {/* Memory Health & Connected Sources */}
-      <section className="grid gap-6 lg:grid-cols-5">
+      <section className="grid gap-5 lg:grid-cols-5 lg:gap-6">
         <Card className="lg:col-span-3">
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Estado de la Memoria Documental</CardTitle>
               <CardDescription>
@@ -175,7 +177,7 @@ export function DashboardPage() {
             </div>
             <Link
               to="/memory"
-              className="inline-flex items-center gap-1 text-xs font-medium text-electric-dark hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-electric-dark hover:underline"
             >
               Ir a Memory
               <ArrowRight className="h-3.5 w-3.5" />
@@ -402,9 +404,9 @@ export function DashboardPage() {
 
       {/* Real Activity Feed */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between">
+        <CardHeader className="flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-navy" />
+            <Activity className="h-4 w-4 shrink-0 text-navy" />
             <div>
               <CardTitle>Actividad reciente</CardTitle>
               <CardDescription>
@@ -413,7 +415,7 @@ export function DashboardPage() {
             </div>
           </div>
           {snapshot && (
-            <span className="font-mono text-[11px] text-ink-muted">
+            <span className="shrink-0 font-mono text-[11px] text-ink-muted">
               Actualizado {formatRelativeTime(snapshot.fetchedAt)}
             </span>
           )}
@@ -456,6 +458,7 @@ function MetricCard({
   sublabel,
   isLoading,
   to,
+  className = '',
 }: {
   icon: React.ReactNode;
   label: string;
@@ -463,17 +466,20 @@ function MetricCard({
   sublabel: string;
   isLoading: boolean;
   to: string;
+  className?: string;
 }) {
   return (
     <Link
       to={to}
-      className="group rounded-xl border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)] transition-colors hover:border-border-strong"
+      className={`group rounded-xl border border-border-subtle bg-surface p-3.5 shadow-[var(--shadow-card)] transition-colors hover:border-border-strong sm:p-4 ${className}`}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-ink-secondary">{label}</span>
-        <span className="text-ink-muted transition-colors group-hover:text-navy">{icon}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-xs font-medium text-ink-secondary">{label}</span>
+        <span className="shrink-0 text-ink-muted transition-colors group-hover:text-navy">
+          {icon}
+        </span>
       </div>
-      <div className="mt-3">
+      <div className="mt-2.5 sm:mt-3">
         {isLoading ? (
           <div className="h-7 w-12 animate-pulse rounded bg-surface-subtle" />
         ) : (

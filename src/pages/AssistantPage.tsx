@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Database,
   FlaskConical,
+  History,
   Layers,
   MessageSquarePlus,
   MessageSquareText,
   Send,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
@@ -41,6 +43,7 @@ export function AssistantPage() {
 
   const [mode, setMode] = useState<AssistantMode>('real');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [draftQuery, setDraftQuery] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const threadBottomRef = useRef<HTMLDivElement | null>(null);
@@ -91,6 +94,7 @@ export function AssistantPage() {
         isDemo: mode === 'demo',
       });
       setSelectedConversationId(created.id);
+      setMobileHistoryOpen(false);
     } catch (err) {
       setSubmitError(toAppError(err).message);
     }
@@ -174,40 +178,107 @@ export function AssistantPage() {
   const aiConfigured = Boolean(aiHealthQuery.data?.configured);
   const aiModelLabel = aiHealthQuery.data?.chatModel ?? 'gemini-2.5-flash';
 
+  function renderConversationList(onPicked?: () => void) {
+    if (conversationsQuery.isLoading) {
+      return (
+        <div className="space-y-2 p-3">
+          <div className="h-11 animate-pulse rounded-lg bg-surface-subtle" />
+          <div className="h-11 animate-pulse rounded-lg bg-surface-subtle" />
+        </div>
+      );
+    }
+
+    if (conversations.length === 0) {
+      return (
+        <p className="px-4 py-8 text-center text-xs text-ink-muted">
+          Sin conversaciones todavía. Escribe tu primera consulta para iniciar un hilo.
+        </p>
+      );
+    }
+
+    return conversations.map((conv) => {
+      const isSelected = conv.id === activeConversation?.id;
+      return (
+        <div
+          key={conv.id}
+          className={cn(
+            'group flex items-center justify-between gap-2 px-3.5 py-3 transition-colors',
+            isSelected ? 'bg-cloud' : 'hover:bg-cloud/60',
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedConversationId(conv.id);
+              onPicked?.();
+            }}
+            className="min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5">
+              {conv.isDemo && (
+                <span className="rounded bg-navy px-1 py-0.5 font-mono text-[9px] text-cloud">
+                  DEMO
+                </span>
+              )}
+              <p className="truncate text-xs font-medium text-navy">{conv.title}</p>
+            </div>
+            <p className="mt-0.5 font-mono text-[10px] text-ink-muted">
+              {formatRelativeTime(conv.updatedAt)}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            aria-label={`Eliminar conversación ${conv.title}`}
+            onClick={() => void handleDeleteConversation(conv.id)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted opacity-75 hover:bg-surface-subtle hover:text-danger hover:opacity-100 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      );
+    });
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header & Engine Mode Switcher */}
       <header className="flex flex-col gap-3 border-b border-border-subtle pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">UBIKA Assistant</Badge>
+        <div className="min-w-0 space-y-1.5">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
+            <Badge variant="info" className="shrink-0">
+              UBIKA Assistant
+            </Badge>
             <Badge
               variant={aiConfigured ? 'verified' : 'warning'}
-              className="font-mono text-[11px]"
+              className="shrink-0 font-mono text-[11px]"
             >
               IA: {aiConfigured ? `Gemini (${aiModelLabel})` : 'Pendiente GEMINI_API_KEY'}
             </Badge>
-            <Badge variant={myceliumReady ? 'verified' : 'neutral'} className="font-mono text-[11px]">
+            <Badge
+              variant={myceliumReady ? 'verified' : 'neutral'}
+              className="shrink-0 font-mono text-[11px]"
+            >
               Mycelium: {myceliumReady ? 'Proxy activo' : 'Integración pendiente'}
             </Badge>
           </div>
-          <h1 className="font-sans text-2xl font-bold tracking-tight text-navy">
+          <h1 className="font-sans text-xl font-bold tracking-tight text-navy sm:text-2xl">
             Consulta la memoria empresarial
           </h1>
-          <p className="max-w-2xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
+          <p className="hidden max-w-2xl text-xs leading-relaxed text-ink-secondary sm:block sm:text-sm">
             Respuestas estrictamente basadas en evidencia real de{' '}
             <strong className="font-semibold text-navy">{activeOrganization?.name}</strong>,
             distinguiendo hechos citados, inferencias e información faltante.
           </p>
         </div>
 
-        {/* Strict Real vs Demo Mode Toggle */}
-        <div className="inline-flex self-start rounded-xl border border-border-subtle bg-surface p-1 lg:self-auto">
+        {/* Strict Real vs Demo Mode Toggle (Full-width segmented control on mobile) */}
+        <div className="grid grid-cols-2 rounded-xl border border-border-subtle bg-surface p-1 sm:inline-flex sm:self-start lg:self-auto">
           <button
             type="button"
             onClick={() => handleSelectMode('real')}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors cursor-pointer sm:h-8',
               mode === 'real' ? 'bg-navy text-cloud' : 'text-ink-secondary hover:text-navy',
             )}
           >
@@ -219,7 +290,7 @@ export function AssistantPage() {
               type="button"
               onClick={() => handleSelectMode('demo')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors cursor-pointer sm:h-8',
                 mode === 'demo' ? 'bg-navy text-cloud' : 'text-ink-secondary hover:text-navy',
               )}
             >
@@ -239,24 +310,26 @@ export function AssistantPage() {
         </Alert>
       ) : (
         !myceliumReady && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-4 py-2.5 text-xs text-ink-secondary">
-            <div className="flex items-center gap-2">
-              <Layers className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-              <span>
-                Consultando memoria real en <strong>Supabase (document_chunks + procesos + decisiones + proyectos)</strong>.
-                Integración de grafo <strong>Mycelium</strong> pendiente de proxy (<code>VITE_MYCELIUM_PROXY_URL</code>).
-              </span>
-            </div>
+          <div className="hidden items-center gap-2 rounded-lg border border-border-subtle bg-surface px-4 py-2.5 text-xs text-ink-secondary sm:flex">
+            <Layers className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+            <span>
+              Consultando memoria real en{' '}
+              <strong>Supabase (document_chunks + procesos + decisiones + proyectos)</strong>.
+              Integración de grafo <strong>Mycelium</strong> pendiente de proxy (
+              <code>VITE_MYCELIUM_PROXY_URL</code>).
+            </span>
           </div>
         )
       )}
 
-      {/* Dual-Pane Workspace */}
+      {/* Dual-Pane Workspace (Chat-first on mobile, Dual-pane on desktop) */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Conversation History Sidebar */}
-        <aside className="flex flex-col rounded-xl border border-border-subtle bg-surface shadow-[var(--shadow-card)] lg:col-span-4 xl:col-span-3">
+        {/* Desktop Conversation History Sidebar */}
+        <aside className="hidden flex-col rounded-xl border border-border-subtle bg-surface shadow-[var(--shadow-card)] lg:col-span-4 lg:flex xl:col-span-3">
           <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
-            <span className="text-xs font-semibold text-navy">Historial ({conversations.length})</span>
+            <span className="text-xs font-semibold text-navy">
+              Historial ({conversations.length})
+            </span>
             <Button
               variant="secondary"
               size="sm"
@@ -268,70 +341,48 @@ export function AssistantPage() {
             </Button>
           </div>
 
-          <div className="max-h-60 divide-y divide-border-subtle overflow-y-auto lg:max-h-[540px]">
-            {conversationsQuery.isLoading ? (
-              <div className="space-y-2 p-3">
-                <div className="h-10 animate-pulse rounded bg-surface-subtle" />
-                <div className="h-10 animate-pulse rounded bg-surface-subtle" />
-              </div>
-            ) : conversations.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-ink-muted">
-                Sin conversaciones todavía. Escribe tu primera consulta para iniciar un hilo.
-              </p>
-            ) : (
-              conversations.map((conv) => {
-                const isSelected = conv.id === activeConversation?.id;
-                return (
-                  <div
-                    key={conv.id}
-                    className={cn(
-                      'group flex items-center justify-between gap-2 px-3.5 py-2.5 transition-colors',
-                      isSelected ? 'bg-cloud' : 'hover:bg-cloud/60',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedConversationId(conv.id)}
-                      className="min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        {conv.isDemo && (
-                          <span className="rounded bg-navy px-1 py-0.5 font-mono text-[9px] text-cloud">
-                            DEMO
-                          </span>
-                        )}
-                        <p className="truncate text-xs font-medium text-navy">{conv.title}</p>
-                      </div>
-                      <p className="mt-0.5 font-mono text-[10px] text-ink-muted">
-                        {formatRelativeTime(conv.updatedAt)}
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={`Eliminar conversación ${conv.title}`}
-                      onClick={() => void handleDeleteConversation(conv.id)}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-muted opacity-60 hover:bg-surface-subtle hover:text-danger hover:opacity-100 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })
-            )}
+          <div className="max-h-[560px] divide-y divide-border-subtle overflow-y-auto">
+            {renderConversationList()}
           </div>
         </aside>
 
         {/* Active Chat Thread */}
-        <section className="flex min-h-[540px] flex-col rounded-xl border border-border-subtle bg-cloud shadow-[var(--shadow-card)] lg:col-span-8 xl:col-span-9">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+        <section className="flex min-h-[60dvh] flex-col overflow-hidden rounded-2xl border border-border-subtle bg-cloud shadow-[var(--shadow-card)] lg:col-span-8 lg:min-h-[580px] lg:rounded-xl xl:col-span-9">
+          {/* Mobile Chat Toolbar (History Sheet Trigger + New Thread) */}
+          <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3.5 py-2.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileHistoryOpen(true)}
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle bg-cloud px-3 text-xs font-medium text-navy active:bg-surface-subtle cursor-pointer"
+            >
+              <History className="h-3.5 w-3.5 text-ink-secondary" />
+              <span>Historial ({conversations.length})</span>
+            </button>
+
+            <span className="min-w-0 flex-1 truncate text-center text-[11px] font-medium text-ink-muted">
+              {activeConversation?.title ?? 'Nueva conversación'}
+            </span>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-9 px-2.5"
+              onClick={() => void handleStartNewConversation()}
+              isLoading={createConversationMutation.isPending}
+              aria-label="Iniciar nueva conversación"
+            >
+              <MessageSquarePlus className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="flex-1 space-y-4 overflow-y-auto p-3.5 sm:p-6">
             {messagesQuery.isLoading && activeConversation ? (
               <div className="space-y-3">
                 <div className="h-16 animate-pulse rounded-xl bg-surface" />
                 <div className="h-32 animate-pulse rounded-xl bg-surface" />
               </div>
             ) : messages.length === 0 ? (
-              <div className="mx-auto max-w-2xl py-6 text-center">
+              <div className="mx-auto max-w-2xl py-3 text-center sm:py-6">
                 <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-navy">
                   <MessageSquareText className="h-5 w-5" />
                 </div>
@@ -343,17 +394,17 @@ export function AssistantPage() {
                 <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
                   {mode === 'demo'
                     ? 'Selecciona cualquiera de los 3 casos de uso operativos para ver cómo UBIKA cita fuentes, declara inferencias y señala datos faltantes.'
-                    : 'UBIKA buscará en los documentos indexados en Memory y en tus registros de Procesos, Decisiones y Proyectos. Si no hay evidencia suficiente, te indicará exactamente qué falta.'}
+                    : 'UBIKA buscará en tus documentos indexados, procesos, decisiones y proyectos. Si no hay evidencia suficiente, te dirá qué falta.'}
                 </p>
 
-                <div className="mt-5 grid gap-2.5 text-left sm:grid-cols-3">
+                <div className="mt-4 grid gap-2.5 text-left sm:mt-5 sm:grid-cols-3">
                   {DEMO_PROMPT_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
                       disabled={sendMessageMutation.isPending}
                       onClick={() => void submitQuestion(preset.question, mode)}
-                      className="rounded-xl border border-border-subtle bg-surface p-3.5 transition-colors hover:border-electric hover:bg-surface cursor-pointer disabled:opacity-50"
+                      className="rounded-xl border border-border-subtle bg-surface p-3.5 transition-colors hover:border-electric active:bg-surface-subtle cursor-pointer disabled:opacity-50"
                     >
                       <span className="font-mono text-[10px] font-semibold uppercase text-electric-dark">
                         {preset.label}
@@ -371,7 +422,7 @@ export function AssistantPage() {
 
             {sendMessageMutation.isPending && (
               <div className="flex items-center gap-2.5 rounded-xl border border-border-subtle bg-surface px-4 py-3 text-xs text-ink-secondary">
-                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-navy border-t-transparent" />
+                <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-navy border-t-transparent" />
                 <span>
                   {mode === 'demo'
                     ? 'Generando respuesta en Modo Demostración...'
@@ -382,15 +433,15 @@ export function AssistantPage() {
             <div ref={threadBottomRef} />
           </div>
 
-          {/* Error + Composer */}
-          <div className="border-t border-border-subtle bg-surface p-3.5 sm:p-4">
+          {/* Error + Sticky Mobile-Friendly Composer */}
+          <div className="border-t border-border-subtle bg-surface p-3 sm:p-4">
             {submitError && (
               <div className="mb-3">
                 <Alert variant="danger">{submitError}</Alert>
               </div>
             )}
 
-            <form onSubmit={handleFormSubmit} className="flex items-end gap-2.5">
+            <form onSubmit={handleFormSubmit} className="flex items-end gap-2">
               <textarea
                 rows={2}
                 value={draftQuery}
@@ -403,18 +454,19 @@ export function AssistantPage() {
                 }}
                 placeholder={
                   mode === 'demo'
-                    ? '[MODO DEMO] Pregunta sobre onboarding, decisiones de reunión o estado de proyectos...'
-                    : 'Pregunta sobre un procedimiento, decisión, documento o proyecto de tu empresa...'
+                    ? '[MODO DEMO] Pregunta sobre onboarding, decisiones o proyectos...'
+                    : 'Pregunta sobre un proceso, decisión, documento o proyecto...'
                 }
                 disabled={sendMessageMutation.isPending}
                 aria-label="Escribir consulta para UBIKA Assistant"
-                className="block min-h-[44px] flex-1 resize-none rounded-xl border border-border-subtle bg-cloud px-3.5 py-2.5 text-sm text-navy placeholder:text-neutral-gray focus:border-electric focus:bg-surface focus:outline-none focus:ring-2 focus:ring-electric/20 disabled:opacity-60"
+                className="block min-h-[44px] flex-1 resize-none rounded-xl border border-border-subtle bg-cloud px-3.5 py-2.5 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:bg-surface focus:outline-none focus:ring-2 focus:ring-electric/20 disabled:opacity-60 sm:text-sm"
               />
               <Button
                 type="submit"
                 isLoading={sendMessageMutation.isPending}
                 disabled={!draftQuery.trim()}
-                className="h-11 px-4"
+                aria-label="Enviar consulta"
+                className="h-11 shrink-0 rounded-xl px-3.5 sm:px-4"
               >
                 <Send className="h-4 w-4" />
                 <span className="hidden sm:inline">Consultar</span>
@@ -423,6 +475,46 @@ export function AssistantPage() {
           </div>
         </section>
       </div>
+
+      {/* Mobile Conversation History Bottom Sheet */}
+      {mobileHistoryOpen && (
+        <div className="fixed inset-0 z-50 flex items-end lg:hidden" role="dialog" aria-modal="true">
+          <div
+            className="fixed inset-0 bg-navy/45 backdrop-blur-[2px]"
+            onClick={() => setMobileHistoryOpen(false)}
+          />
+          <div className="safe-pb relative flex max-h-[80dvh] w-full flex-col rounded-t-2xl bg-surface shadow-[var(--shadow-elevated)]">
+            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border-strong" />
+            <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+              <span className="font-sans text-sm font-bold text-navy">
+                Historial de conversaciones ({conversations.length})
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleStartNewConversation()}
+                  isLoading={createConversationMutation.isPending}
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  Nueva
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setMobileHistoryOpen(false)}
+                  aria-label="Cerrar historial"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 divide-y divide-border-subtle overflow-y-auto">
+              {renderConversationList(() => setMobileHistoryOpen(false))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -224,7 +224,7 @@ export function DocumentUploaderPanel({ sources, onUploaded }: DocumentUploaderP
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="mt-3"
+                  className="mt-3 h-10 w-full sm:h-8 sm:w-auto"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   Elegir archivo
@@ -284,16 +284,22 @@ export function DocumentUploaderPanel({ sources, onUploaded }: DocumentUploaderP
           )}
 
           {selectedFile && (
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
               <Button
                 variant="secondary"
                 size="sm"
+                className="h-10 w-full sm:h-8 sm:w-auto"
                 onClick={() => setSelectedFile(null)}
                 disabled={uploadMutation.isPending}
               >
                 Cancelar
               </Button>
-              <Button type="submit" size="sm" isLoading={uploadMutation.isPending}>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10 w-full sm:h-8 sm:w-auto"
+                isLoading={uploadMutation.isPending}
+              >
                 Subir e indexar documento
               </Button>
             </div>

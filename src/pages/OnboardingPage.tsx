@@ -201,15 +201,16 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="safe-pt safe-pb min-h-screen bg-cloud text-navy">
-      <header className="border-b border-border-subtle bg-surface">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <UbikaMark variant="primary-horizontal" sizeClassName="h-7" />
-          <div className="flex items-center gap-3">
+    <div className="safe-pt safe-pb min-h-dvh bg-cloud text-navy">
+      <header className="sticky top-0 z-20 border-b border-border-subtle bg-surface/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
+          <UbikaMark variant="primary-horizontal" sizeClassName="h-6 sm:h-7" />
+          <div className="flex items-center gap-1.5 sm:gap-3">
             {isAddingOrg && (
               <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Volver al workspace
+                <span className="hidden sm:inline">Volver al workspace</span>
+                <span className="sm:hidden">Volver</span>
               </Button>
             )}
             <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
@@ -220,23 +221,25 @@ export function OnboardingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:py-12">
-        <div className="mb-8 space-y-2">
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8 lg:py-12">
+        <div className="mb-6 space-y-2 sm:mb-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="info">Onboarding empresarial</Badge>
-            {user?.email && <span className="font-mono text-xs text-ink-muted">{user.email}</span>}
+            {user?.email && (
+              <span className="truncate font-mono text-xs text-ink-muted">{user.email}</span>
+            )}
           </div>
-          <h1 className="font-sans text-2xl font-bold tracking-tight text-navy sm:text-3xl">
+          <h1 className="font-sans text-xl font-bold tracking-tight text-navy sm:text-3xl">
             Configura tu memoria empresarial
           </h1>
-          <p className="text-sm leading-relaxed text-ink-secondary">
+          <p className="text-xs leading-relaxed text-ink-secondary sm:text-sm">
             Crea un espacio aislado para tu organización o únete a una empresa existente mediante
             código de invitación.
           </p>
         </div>
 
         {/* Mode Toggle */}
-        <div className="mb-6 grid grid-cols-2 gap-3">
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => {
@@ -286,41 +289,44 @@ export function OnboardingPage() {
 
         {mode === 'create' ? (
           <Card>
-            <CardContent className="p-6 sm:p-8">
+            <CardContent className="p-4 sm:p-8">
               {/* Step Indicator */}
-              <div className="mb-7 flex items-center justify-between border-b border-border-subtle pb-5">
-                {[
-                  { id: 1 as const, label: 'Perfil y empresa' },
-                  { id: 2 as const, label: 'Retos y fuentes' },
-                  { id: 3 as const, label: 'Objetivos' },
-                ].map((item) => {
-                  const isActive = step === item.id;
-                  const isCompleted = step > item.id;
-                  return (
-                    <div key={item.id} className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
-                          isCompleted
-                            ? 'bg-mint text-white'
-                            : isActive
-                              ? 'bg-navy text-cloud'
-                              : 'bg-surface-subtle text-ink-muted',
-                        )}
-                      >
-                        {isCompleted ? <Check className="h-3.5 w-3.5" /> : item.id}
-                      </span>
-                      <span
-                        className={cn(
-                          'hidden text-xs font-medium sm:inline',
-                          isActive || isCompleted ? 'text-navy' : 'text-ink-muted',
-                        )}
-                      >
-                        {item.label}
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="mb-6 space-y-2 border-b border-border-subtle pb-4 sm:mb-7 sm:pb-5">
+                <div className="flex items-center justify-between">
+                  {[
+                    { id: 1 as const, label: 'Perfil y empresa' },
+                    { id: 2 as const, label: 'Retos y fuentes' },
+                    { id: 3 as const, label: 'Objetivos' },
+                  ].map((item) => {
+                    const isActive = step === item.id;
+                    const isCompleted = step > item.id;
+                    return (
+                      <div key={item.id} className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            'flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold sm:h-6 sm:w-6',
+                            isCompleted
+                              ? 'bg-mint text-white'
+                              : isActive
+                                ? 'bg-navy text-cloud'
+                                : 'bg-surface-subtle text-ink-muted',
+                          )}
+                        >
+                          {isCompleted ? <Check className="h-3.5 w-3.5" /> : item.id}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-xs font-medium',
+                            isActive ? 'inline text-navy' : 'hidden sm:inline',
+                            isCompleted ? 'text-navy' : !isActive ? 'text-ink-muted' : '',
+                          )}
+                        >
+                          {item.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <form onSubmit={handleCreateSubmit} className="space-y-6" noValidate>

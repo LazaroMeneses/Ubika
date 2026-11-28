@@ -41,6 +41,7 @@
   body,
   #root {
     min-height: 100%;
+    overflow-x: clip;
   }
 
   body {
@@ -49,7 +50,17 @@
     color: var(--color-ink-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
   }
 
   h1,
@@ -66,6 +77,16 @@
   samp {
     font-family: var(--font-mono);
   }
+}
+
+/* Hide scrollbars cleanly on horizontal pill / tab strips */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Capacitor Android / iOS safe-area helpers */

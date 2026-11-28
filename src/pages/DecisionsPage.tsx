@@ -245,7 +245,7 @@ export function DecisionsPage() {
         </div>
 
         {canWrite && (
-          <Button size="sm" onClick={openCreateForm}>
+          <Button size="sm" className="h-10 w-full sm:h-8 sm:w-auto" onClick={openCreateForm}>
             <Plus className="h-4 w-4" />
             Registrar decisión
           </Button>
@@ -376,11 +376,21 @@ export function DecisionsPage() {
                 disabled={isSaving}
               />
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="secondary" size="sm" onClick={() => setIsFormOpen(false)}>
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-10 w-full sm:h-8 sm:w-auto"
+                  onClick={() => setIsFormOpen(false)}
+                >
                   Cancelar
                 </Button>
-                <Button type="submit" size="sm" isLoading={isSaving}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-10 w-full sm:h-8 sm:w-auto"
+                  isLoading={isSaving}
+                >
                   {editingId ? 'Guardar cambios' : 'Registrar decisión'}
                 </Button>
               </div>
@@ -390,7 +400,7 @@ export function DecisionsPage() {
       )}
 
       {/* Search & Project Filter */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="relative flex-1 sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
@@ -399,7 +409,7 @@ export function DecisionsPage() {
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar decisiones por título, motivo o proyecto..."
             aria-label="Buscar decisiones"
-            className="h-9 w-full rounded-lg border border-border-subtle bg-surface pl-9 pr-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
+            className="h-10 w-full rounded-xl border border-border-subtle bg-surface pl-9 pr-3 text-sm text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:h-9 sm:rounded-lg sm:text-xs"
           />
         </div>
 
@@ -407,7 +417,7 @@ export function DecisionsPage() {
           aria-label="Filtrar decisiones por proyecto"
           value={projectFilter}
           onChange={(e) => setProjectFilter(e.target.value)}
-          className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none"
+          className="h-10 w-full rounded-xl border border-border-subtle bg-surface px-3 text-xs text-navy focus:border-electric focus:outline-none sm:h-9 sm:w-auto sm:rounded-lg sm:px-2.5"
         >
           <option value="all">Todos los proyectos</option>
           {projects.map((p) => (

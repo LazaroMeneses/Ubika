@@ -10,7 +10,7 @@ interface AuthLayoutProps {
 
 export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-screen bg-cloud lg:grid-cols-12">
+    <div className="grid min-h-dvh bg-cloud lg:grid-cols-12">
       {/* Editorial Brand Column (Desktop) */}
       <aside className="hidden flex-col justify-between bg-navy p-12 text-cloud lg:col-span-5 lg:flex">
         <div className="flex items-center justify-between">
@@ -60,25 +60,34 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       </aside>
 
       {/* Form Column */}
-      <main className="safe-pt safe-pb flex flex-col justify-between px-5 py-8 sm:px-8 lg:col-span-7 lg:px-16 lg:py-12">
-        <div className="lg:hidden">
-          <UbikaMark variant="primary-horizontal" sizeClassName="h-8" />
+      <main className="safe-pb flex flex-col justify-between lg:col-span-7">
+        {/* Compact Editorial Hero Header on Mobile */}
+        <div className="safe-pt bg-navy px-5 pb-6 pt-5 text-cloud lg:hidden">
+          <div className="flex items-center justify-between">
+            <UbikaMark variant="reverse-horizontal" sizeClassName="h-7" />
+            <span className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[10px] text-neutral-gray">
+              MVP 0.1
+            </span>
+          </div>
+          <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-mint">
+            Tu empresa tiene memoria
+          </p>
         </div>
 
-        <div className="mx-auto my-auto w-full max-w-md py-8">
-          <div className="mb-7 space-y-2">
+        <div className="mx-auto my-auto w-full max-w-md px-4 py-6 sm:px-8 lg:px-12 lg:py-12">
+          <div className="mb-5 space-y-1.5 sm:mb-7">
             <h1 className="font-sans text-2xl font-bold tracking-tight text-navy">{title}</h1>
             <p className="text-sm leading-relaxed text-ink-secondary">{subtitle}</p>
           </div>
 
-          <div className="rounded-xl border border-border-subtle bg-surface p-6 shadow-[var(--shadow-card)] sm:p-7">
+          <div className="rounded-2xl border border-border-subtle bg-surface p-5 shadow-[var(--shadow-card)] sm:p-7">
             {children}
           </div>
 
           {footer && <div className="mt-6 text-center text-xs text-ink-secondary">{footer}</div>}
         </div>
 
-        <p className="text-center text-[11px] text-ink-muted lg:text-left">
+        <p className="px-5 pb-6 text-center text-[11px] text-ink-muted lg:px-16 lg:pb-10 lg:text-left">
           UBIKA MVP 0.1 · Conocimiento conectado. Inteligencia compartida.
         </p>
       </main>
