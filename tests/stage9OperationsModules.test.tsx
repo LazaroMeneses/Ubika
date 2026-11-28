@@ -1,5 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers';
@@ -255,7 +255,14 @@ describe('Stage 9 — Projects, Decisions & Processes Modules', () => {
     expect(await screen.findByText(/Proyecto Atlas/i)).toBeInTheDocument();
     expect(screen.getByText(/Validar 10 manuales de prueba/i)).toBeInTheDocument();
     expect(screen.getByText(/Plan Atlas\.pdf/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Nuevo proyecto/i })).toBeInTheDocument();
+    const newProjectBtn = screen.getByRole('button', { name: /Nuevo proyecto/i });
+    expect(newProjectBtn).toBeInTheDocument();
+
+    // Opens right-hand/full-screen SideDrawer on create and closes cleanly on Escape
+    fireEvent.click(newProjectBtn);
+    expect(await screen.findByRole('dialog', { name: /Registrar nuevo proyecto/i })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Registrar nuevo proyecto/i })).toBeNull();
 
     unmount();
 

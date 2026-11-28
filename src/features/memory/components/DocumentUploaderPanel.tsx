@@ -31,9 +31,16 @@ const PHASE_LABELS: Record<UploadProgressPhase, string> = {
 interface DocumentUploaderPanelProps {
   sources: ConnectedSourceItem[];
   onUploaded?: (documentId: string) => void;
+  onCancel?: () => void;
+  embedded?: boolean;
 }
 
-export function DocumentUploaderPanel({ sources, onUploaded }: DocumentUploaderPanelProps) {
+export function DocumentUploaderPanel({
+  sources,
+  onUploaded,
+  onCancel,
+  embedded = false,
+}: DocumentUploaderPanelProps) {
   const { user, activeOrganization } = useAuth();
   const uploadMutation = useUploadDocumentMutation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -140,6 +147,169 @@ export function DocumentUploaderPanel({ sources, onUploaded }: DocumentUploaderP
     ...sources.map((s) => ({ value: s.id, label: s.name })),
   ];
 
+  const formContent = (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      {embedded && (
+        <div className="flex flex-wrap gap-1.5">
+          {VERIFIED_FORMAT_DESCRIPTIONS.map((fmt) => (
+            <Badge key={fmt.ext} variant="neutral" className="font-mono text-[10px]">
+              {fmt.label}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
+      {resultBanner && <Alert variant={resultBanner.variant}>{resultBanner.message}</Alert>}
+
+      {/* Dropzone */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className={cn(
+          'flex flex-col items-center justify-center rounded-xl border border-dashed px-5 py-6 text-center transition-colors',
+          isDragging
+            ? 'border-electric bg-electric/5'
+            : 'border-border-strong bg-cloud hover:border-navy/40',
+        )}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+          onChange={handleFileInputChange}
+          className="hidden"
+          aria-label="Seleccionar archivo documental"
+        />
+
+        {selectedFile ? (
+          <div className="flex w-full max-w-lg items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface px-4 py-3 text-left">
+            <div className="flex min-w-0 items-center gap-3">
+              <FileUp className="h-5 w-5 shrink-0 text-electric-dark" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-navy">{selectedFile.name}</p>
+                <p className="font-mono text-[11px] text-ink-muted">
+                  {formatFileSize(selectedFile.size)}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedFile(null)}
+              disabled={uploadMutation.isPending}
+              aria-label="Quitar archivo seleccionado"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle hover:text-navy cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-surface text-navy">
+              <UploadCloud className="h-5 w-5" />
+            </div>
+            <p className="text-xs font-semibold text-navy">
+              Arrastra un archivo aquí o selecciónalo desde tu dispositivo
+            </p>
+            <p className="mt-1 text-[11px] text-ink-muted">
+              Formatos verificados: PDF (texto seleccionable), DOCX, TXT y MD · Máximo 50 MB
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3 h-10 w-full sm:h-8 sm:w-auto"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Elegir archivo
+            </Button>
+          </>
+        )}
+      </div>
+
+      {selectedFile && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Input
+              label="Título del documento"
+              name="docTitle"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ej. Manual de Incorporación de Personal v2"
+              disabled={uploadMutation.isPending}
+            />
+          </div>
+
+          <Select
+            label="Categoría"
+            name="docCategory"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            options={DOCUMENT_CATEGORIES}
+            disabled={uploadMutation.isPending}
+          />
+
+          {sourceOptions.length > 0 && (
+            <Select
+              label="Fuente de origen"
+              name="docSource"
+              value={sourceId || defaultManualSource}
+              onChange={(e) => setSourceId(e.target.value)}
+              options={sourceOptions}
+              disabled={uploadMutation.isPending}
+            />
+          )}
+
+          <div className="sm:col-span-2">
+            <Input
+              label="Etiquetas (separadas por coma, opcional)"
+              name="docTags"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="ej. onboarding, rrhh, procedimientos"
+              disabled={uploadMutation.isPending}
+            />
+          </div>
+        </div>
+      )}
+
+      {progressPhase && uploadMutation.isPending && (
+        <Alert variant="info">{PHASE_LABELS[progressPhase]}</Alert>
+      )}
+
+      {selectedFile && (
+        <div className="flex flex-col-reverse gap-2 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-end">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-10 w-full sm:h-9 sm:w-auto"
+            onClick={() => {
+              setSelectedFile(null);
+              onCancel?.();
+            }}
+            disabled={uploadMutation.isPending}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            className="h-10 w-full sm:h-9 sm:w-auto"
+            isLoading={uploadMutation.isPending}
+          >
+            Subir e indexar documento
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+
+  if (embedded) {
+    return formContent;
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -160,152 +330,7 @@ export function DocumentUploaderPanel({ sources, onUploaded }: DocumentUploaderP
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
-          {resultBanner && <Alert variant={resultBanner.variant}>{resultBanner.message}</Alert>}
-
-          {/* Dropzone */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            className={cn(
-              'flex flex-col items-center justify-center rounded-xl border border-dashed px-5 py-6 text-center transition-colors',
-              isDragging
-                ? 'border-electric bg-electric/5'
-                : 'border-border-strong bg-cloud hover:border-navy/40',
-            )}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
-              onChange={handleFileInputChange}
-              className="hidden"
-              aria-label="Seleccionar archivo documental"
-            />
-
-            {selectedFile ? (
-              <div className="flex w-full max-w-lg items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface px-4 py-3 text-left">
-                <div className="flex min-w-0 items-center gap-3">
-                  <FileUp className="h-5 w-5 shrink-0 text-electric-dark" />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-navy">{selectedFile.name}</p>
-                    <p className="font-mono text-[11px] text-ink-muted">
-                      {formatFileSize(selectedFile.size)}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedFile(null)}
-                  disabled={uploadMutation.isPending}
-                  aria-label="Quitar archivo seleccionado"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle hover:text-navy cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-surface text-navy">
-                  <UploadCloud className="h-5 w-5" />
-                </div>
-                <p className="text-xs font-semibold text-navy">
-                  Arrastra un archivo aquí o selecciónalo desde tu dispositivo
-                </p>
-                <p className="mt-1 text-[11px] text-ink-muted">
-                  Formatos verificados: PDF (texto seleccionable), DOCX, TXT y MD · Máximo 50 MB
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3 h-10 w-full sm:h-8 sm:w-auto"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Elegir archivo
-                </Button>
-              </>
-            )}
-          </div>
-
-          {selectedFile && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Input
-                  label="Título del documento"
-                  name="docTitle"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ej. Manual de Incorporación de Personal v2"
-                  disabled={uploadMutation.isPending}
-                />
-              </div>
-
-              <Select
-                label="Categoría"
-                name="docCategory"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                options={DOCUMENT_CATEGORIES}
-                disabled={uploadMutation.isPending}
-              />
-
-              {sourceOptions.length > 0 && (
-                <Select
-                  label="Fuente de origen"
-                  name="docSource"
-                  value={sourceId || defaultManualSource}
-                  onChange={(e) => setSourceId(e.target.value)}
-                  options={sourceOptions}
-                  disabled={uploadMutation.isPending}
-                />
-              )}
-
-              <div className="sm:col-span-2">
-                <Input
-                  label="Etiquetas (separadas por coma, opcional)"
-                  name="docTags"
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
-                  placeholder="ej. onboarding, rrhh, procedimientos"
-                  disabled={uploadMutation.isPending}
-                />
-              </div>
-            </div>
-          )}
-
-          {progressPhase && uploadMutation.isPending && (
-            <Alert variant="info">{PHASE_LABELS[progressPhase]}</Alert>
-          )}
-
-          {selectedFile && (
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-10 w-full sm:h-8 sm:w-auto"
-                onClick={() => setSelectedFile(null)}
-                disabled={uploadMutation.isPending}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-10 w-full sm:h-8 sm:w-auto"
-                isLoading={uploadMutation.isPending}
-              >
-                Subir e indexar documento
-              </Button>
-            </div>
-          )}
-        </form>
-      </CardContent>
+      <CardContent>{formContent}</CardContent>
     </Card>
   );
 }

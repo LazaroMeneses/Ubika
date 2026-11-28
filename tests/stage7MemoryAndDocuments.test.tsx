@@ -215,7 +215,13 @@ describe('Stage 7 — Verified File Processing, Chunk Traceability & Memory UI',
     );
 
     expect(await screen.findByText(/Manual de Incorporación 2026/i)).toBeInTheDocument();
-    expect(screen.getByText(/Incorporar documento a la memoria/i)).toBeInTheDocument();
+    const uploadBtn = screen.getByRole('button', { name: /Subir documento/i });
+    expect(uploadBtn).toBeInTheDocument();
+
+    // Open upload SideDrawer & verify content
+    fireEvent.click(uploadBtn);
+    expect(await screen.findByRole('dialog', { name: /Incorporar documento a la memoria/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar panel de subida de documento/i }));
 
     // Open document inspector & inspect chunks
     fireEvent.click(screen.getByText(/Manual de Incorporación 2026/i));
@@ -226,7 +232,7 @@ describe('Stage 7 — Verified File Processing, Chunk Traceability & Memory UI',
 
     unmount();
 
-    // Viewer should not see upload panel
+    // Viewer should not see upload button or drawer
     render(
       <AppProviders authOverride={buildAuth('viewer')}>
         <MemoryRouter initialEntries={['/memory']}>
@@ -236,7 +242,7 @@ describe('Stage 7 — Verified File Processing, Chunk Traceability & Memory UI',
     );
 
     expect(await screen.findByText(/Manual de Incorporación 2026/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Incorporar documento a la memoria/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Subir documento/i })).toBeNull();
     expect(screen.getByText(/Tu rol actual es/i)).toBeInTheDocument();
   });
 });

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Database, FileText, Library, RefreshCw, Search } from 'lucide-react';
+import { Database, FileText, Library, Plus, RefreshCw, Search } from 'lucide-react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
+import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
 import {
   ConnectedSourcesPanel,
@@ -42,6 +43,7 @@ export function MemoryPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | DocumentStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+  const [isUploadDrawerOpen, setIsUploadDrawerOpen] = useState(false);
 
   const documents = useMemo(() => documentsQuery.data ?? [], [documentsQuery.data]);
   const sources = useMemo(() => sourcesQuery.data ?? [], [sourcesQuery.data]);
@@ -97,19 +99,31 @@ export function MemoryPage() {
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          className="h-10 w-full sm:h-8 sm:w-auto"
-          onClick={() => {
-            void documentsQuery.refetch();
-            void sourcesQuery.refetch();
-          }}
-          isLoading={documentsQuery.isFetching && !documentsQuery.isLoading}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Actualizar
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-10 w-full sm:h-8 sm:w-auto"
+            onClick={() => {
+              void documentsQuery.refetch();
+              void sourcesQuery.refetch();
+            }}
+            isLoading={documentsQuery.isFetching && !documentsQuery.isLoading}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Actualizar
+          </Button>
+          {canUpload && (
+            <Button
+              size="sm"
+              className="h-10 w-full sm:h-8 sm:w-auto"
+              onClick={() => setIsUploadDrawerOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
+              Subir documento
+            </Button>
+          )}
+        </div>
       </header>
 
       {/* Tabs */}
@@ -152,12 +166,7 @@ export function MemoryPage() {
 
       {activeTab === 'documents' ? (
         <div className="space-y-6">
-          {canUpload ? (
-            <DocumentUploaderPanel
-              sources={sources}
-              onUploaded={(docId) => setSelectedDocumentId(docId)}
-            />
-          ) : (
+          {!canUpload && (
             <Alert variant="info">
               Tu rol actual es <strong>Lector</strong>. Puedes consultar documentos, metadatos y
               fragmentos indexados de la organización, pero no subir ni eliminar archivos.
@@ -290,6 +299,27 @@ export function MemoryPage() {
         </div>
       ) : (
         <ConnectedSourcesPanel sources={sources} isLoading={sourcesQuery.isLoading} />
+      )}
+
+      {canUpload && (
+        <SideDrawer
+          open={isUploadDrawerOpen}
+          onClose={() => setIsUploadDrawerOpen(false)}
+          title="Incorporar documento a la memoria"
+          description="Sube archivos al bucket privado de tu organización y extrae fragmentos trazables con procesadores verificados."
+          badge={<Badge variant="verified">Memory · Almacenamiento privado</Badge>}
+          closeLabel="Cerrar panel de subida de documento"
+        >
+          <DocumentUploaderPanel
+            embedded
+            sources={sources}
+            onCancel={() => setIsUploadDrawerOpen(false)}
+            onUploaded={(docId) => {
+              setIsUploadDrawerOpen(false);
+              setSelectedDocumentId(docId);
+            }}
+          />
+        </SideDrawer>
       )}
 
       {selectedDocument && (

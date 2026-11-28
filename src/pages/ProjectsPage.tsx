@@ -9,17 +9,17 @@ import {
   Search,
   Trash2,
   User,
-  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
 import { DocumentLinkPicker, LinkedDocumentsBadges } from '@/components/ui/DocumentLinkPicker';
 import { Input } from '@/components/ui/Input';
 import { Select, type SelectOption } from '@/components/ui/Select';
+import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
 import { useOrganizationDocuments } from '@/features/memory/hooks';
 import {
@@ -275,151 +275,149 @@ export function ProjectsPage() {
         </Alert>
       )}
 
-      {/* Create / Edit Form */}
-      {isFormOpen && canWrite && (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>{editingId ? 'Editar proyecto' : 'Registrar nuevo proyecto'}</CardTitle>
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(false)}
-              aria-label="Cerrar formulario de proyecto"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {formError && <Alert variant="danger">{formError}</Alert>}
+      {/* Create / Edit Slide-Over Drawer */}
+      {canWrite && (
+        <SideDrawer
+          open={isFormOpen}
+          onClose={() => setIsFormOpen(false)}
+          title={editingId ? 'Editar proyecto' : 'Registrar nuevo proyecto'}
+          description="Define responsable, estado, fechas, pendientes operativos y documentos vinculados."
+          badge={<Badge variant="info">Projects</Badge>}
+          closeLabel="Cerrar formulario de proyecto"
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                onClick={() => setIsFormOpen(false)}
+                disabled={isSaving}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="project-drawer-form"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                isLoading={isSaving}
+              >
+                {editingId ? 'Guardar cambios' : 'Crear proyecto'}
+              </Button>
+            </div>
+          }
+        >
+          <form id="project-drawer-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {formError && <Alert variant="danger">{formError}</Alert>}
 
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="sm:col-span-2">
-                  <Input
-                    label="Nombre del proyecto"
-                    name="projectName"
-                    placeholder="Ej. Estandarización de Compras Q4"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    disabled={isSaving}
-                  />
-                </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
                 <Input
-                  label="Código (opcional)"
-                  name="projectCode"
-                  placeholder="PRJ-001"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  label="Nombre del proyecto"
+                  name="projectName"
+                  placeholder="Ej. Estandarización de Compras Q4"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   disabled={isSaving}
                 />
               </div>
-
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Select
-                  label="Estado"
-                  name="projectStatus"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-                  options={STATUS_OPTIONS}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Prioridad"
-                  name="projectPriority"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as ProjectPriority)}
-                  options={PRIORITY_OPTIONS}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Responsable"
-                  name="projectOwner"
-                  value={ownerId}
-                  onChange={(e) => setOwnerId(e.target.value)}
-                  options={ownerOptions}
-                  disabled={isSaving}
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Input
-                  label="Fecha de inicio (opcional)"
-                  name="projectStartDate"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  disabled={isSaving}
-                />
-                <Input
-                  label="Fecha objetivo (opcional)"
-                  name="projectTargetDate"
-                  type="date"
-                  value={targetDate}
-                  onChange={(e) => setTargetDate(e.target.value)}
-                  disabled={isSaving}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="projectDescription" className="block text-xs font-semibold text-navy">
-                  Descripción y alcance
-                </label>
-                <textarea
-                  id="projectDescription"
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Objetivo principal, áreas involucradas y entregables clave..."
-                  disabled={isSaving}
-                  className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-sm text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="projectPendingItems" className="block text-xs font-semibold text-navy">
-                  Pendientes operativos (uno por línea)
-                </label>
-                <textarea
-                  id="projectPendingItems"
-                  rows={3}
-                  value={pendingItemsText}
-                  onChange={(e) => setPendingItemsText(e.target.value)}
-                  placeholder={
-                    'Validar manual operativo con RRHH\nAprobar matriz de montos límite con Finanzas'
-                  }
-                  disabled={isSaving}
-                  className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                />
-              </div>
-
-              <DocumentLinkPicker
-                documents={documents}
-                selectedIds={documentIds}
-                onChange={setDocumentIds}
+              <Input
+                label="Código (opcional)"
+                name="projectCode"
+                placeholder="PRJ-001"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
                 disabled={isSaving}
               />
+            </div>
 
-              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="h-10 w-full sm:h-8 sm:w-auto"
-                  onClick={() => setIsFormOpen(false)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="h-10 w-full sm:h-8 sm:w-auto"
-                  isLoading={isSaving}
-                >
-                  {editingId ? 'Guardar cambios' : 'Crear proyecto'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Estado"
+                name="projectStatus"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                options={STATUS_OPTIONS}
+                disabled={isSaving}
+              />
+              <Select
+                label="Prioridad"
+                name="projectPriority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as ProjectPriority)}
+                options={PRIORITY_OPTIONS}
+                disabled={isSaving}
+              />
+            </div>
+
+            <Select
+              label="Responsable"
+              name="projectOwner"
+              value={ownerId}
+              onChange={(e) => setOwnerId(e.target.value)}
+              options={ownerOptions}
+              disabled={isSaving}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Fecha de inicio (opcional)"
+                name="projectStartDate"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                disabled={isSaving}
+              />
+              <Input
+                label="Fecha objetivo (opcional)"
+                name="projectTargetDate"
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                disabled={isSaving}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="projectDescription" className="block text-xs font-semibold text-navy">
+                Descripción y alcance
+              </label>
+              <textarea
+                id="projectDescription"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Objetivo principal, áreas involucradas y entregables clave..."
+                disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="projectPendingItems" className="block text-xs font-semibold text-navy">
+                Pendientes operativos (uno por línea)
+              </label>
+              <textarea
+                id="projectPendingItems"
+                rows={4}
+                value={pendingItemsText}
+                onChange={(e) => setPendingItemsText(e.target.value)}
+                placeholder={
+                  'Validar manual operativo con RRHH\nAprobar matriz de montos límite con Finanzas'
+                }
+                disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-xs"
+              />
+            </div>
+
+            <DocumentLinkPicker
+              documents={documents}
+              selectedIds={documentIds}
+              onChange={setDocumentIds}
+              disabled={isSaving}
+            />
+          </form>
+        </SideDrawer>
       )}
 
       {/* Search & Status Filter */}

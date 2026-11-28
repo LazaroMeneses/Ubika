@@ -152,15 +152,12 @@ export function DocumentInspectorDrawer({
 
   return (
     <div
-      className="keyboard-safe-dialog fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end"
+      className="keyboard-safe-dialog fixed inset-0 z-50 flex items-stretch justify-end"
       role="dialog"
       aria-modal="true"
     >
       <div className="fixed inset-0 bg-navy/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="keyboard-safe-sheet safe-pb relative flex h-[92dvh] w-full max-w-xl flex-col rounded-t-2xl bg-surface shadow-[var(--shadow-elevated)] sm:safe-pt sm:h-full sm:rounded-none">
-        {/* Mobile Sheet Handle */}
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border-strong sm:hidden" />
-
+      <aside className="ubika-drawer-panel safe-pt safe-pb relative flex h-[var(--app-viewport-height,100dvh)] w-full flex-col bg-surface shadow-[var(--shadow-elevated)] sm:h-full sm:max-w-xl sm:border-l sm:border-border-subtle">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 space-y-1">
@@ -404,7 +401,7 @@ export function DocumentInspectorDrawer({
             </div>
           )}
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
 import { SOURCE_TYPE_LABELS, SOURCE_TYPE_OPTIONS } from '@/features/memory/constants';
 import {
@@ -36,24 +37,24 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
   const myceliumQuery = useMyceliumStatus();
   const createSourceMutation = useCreateConnectedSourceMutation();
 
+  const [isSourceDrawerOpen, setIsSourceDrawerOpen] = useState(false);
   const [name, setName] = useState('');
   const [sourceType, setSourceType] = useState<ConnectedSourceType>('google_drive');
   const [description, setDescription] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'danger'; message: string } | null>(
     null,
   );
+  const [drawerError, setDrawerError] = useState<string | null>(null);
 
   async function handleCreateSource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !activeOrganization || !canManage) return;
+    setDrawerError(null);
     setFeedback(null);
 
     const parsed = createConnectedSourceSchema.safeParse({ name, sourceType, description });
     if (!parsed.success) {
-      setFeedback({
-        type: 'danger',
-        message: parsed.error.issues[0]?.message ?? 'Datos de fuente inválidos.',
-      });
+      setDrawerError(parsed.error.issues[0]?.message ?? 'Datos de fuente inválidos.');
       return;
     }
 
@@ -65,6 +66,7 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
       });
       setName('');
       setDescription('');
+      setIsSourceDrawerOpen(false);
       setFeedback({
         type: 'success',
         message:
@@ -73,19 +75,36 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
             : `Fuente "${created.name}" registrada en el catálogo con estado "Pendiente de conexión" hasta habilitar su conector.`,
       });
     } catch (err) {
-      setFeedback({ type: 'danger', message: toAppError(err).message });
+      setDrawerError(toAppError(err).message);
     }
   }
 
   return (
     <div className="space-y-6">
+      {feedback && <Alert variant={feedback.type}>{feedback.message}</Alert>}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Registered Organization Sources */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-navy" />
-              <CardTitle>Fuentes registradas en la organización</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Database className="h-4 w-4 text-navy" />
+                <CardTitle>Fuentes registradas en la organización</CardTitle>
+              </div>
+              {canManage && (
+                <Button
+                  size="sm"
+                  className="h-9 sm:h-8"
+                  onClick={() => {
+                    setDrawerError(null);
+                    setIsSourceDrawerOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Nueva fuente
+                </Button>
+              )}
             </div>
             <CardDescription>
               Inventario real en <code>connected_sources</code> para clasificar el origen del
@@ -194,58 +213,72 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
         </Card>
       </div>
 
-      {/* Register New Source (Owner/Admin only) */}
+      {/* Register New Source Drawer (Owner/Admin only) */}
       {canManage && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Plus className="h-4 w-4 text-navy" />
-              <CardTitle>Registrar fuente en el catálogo</CardTitle>
-            </div>
-            <CardDescription>
-              Documenta una fuente interna o externa para clasificar documentos. Las fuentes
-              externas sin sincronización activa quedan marcadas honestamente como{' '}
-              <em>Pendiente de conexión</em>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateSource} className="space-y-4" noValidate>
-              {feedback && <Alert variant={feedback.type}>{feedback.message}</Alert>}
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Input
-                  label="Nombre de la fuente"
-                  name="sourceName"
-                  placeholder="Ej. Carpeta Manuales Operaciones"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={createSourceMutation.isPending}
-                />
-                <Select
-                  label="Tipo de fuente"
-                  name="sourceType"
-                  value={sourceType}
-                  onChange={(e) => setSourceType(e.target.value as ConnectedSourceType)}
-                  options={SOURCE_TYPE_OPTIONS}
-                  disabled={createSourceMutation.isPending}
-                />
-              </div>
-
-              <Input
-                label="Descripción o alcance (opcional)"
-                name="sourceDescription"
-                placeholder="Ej. Documentación oficial de RRHH y procedimientos de incorporación."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
+        <SideDrawer
+          open={isSourceDrawerOpen}
+          onClose={() => setIsSourceDrawerOpen(false)}
+          title="Registrar fuente en el catálogo"
+          description="Documenta una fuente interna o externa para clasificar documentos. Las fuentes externas sin sincronización activa quedan marcadas como Pendiente de conexión."
+          badge={<Badge variant="info">Catálogo de fuentes</Badge>}
+          closeLabel="Cerrar panel de nueva fuente"
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                onClick={() => setIsSourceDrawerOpen(false)}
                 disabled={createSourceMutation.isPending}
-              />
-
-              <Button type="submit" size="sm" isLoading={createSourceMutation.isPending}>
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="connected-source-drawer-form"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                isLoading={createSourceMutation.isPending}
+              >
                 Guardar fuente
               </Button>
-            </form>
-          </CardContent>
-        </Card>
+            </div>
+          }
+        >
+          <form
+            id="connected-source-drawer-form"
+            onSubmit={handleCreateSource}
+            className="space-y-4"
+            noValidate
+          >
+            {drawerError && <Alert variant="danger">{drawerError}</Alert>}
+
+            <Input
+              label="Nombre de la fuente"
+              name="sourceName"
+              placeholder="Ej. Carpeta Manuales Operaciones"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={createSourceMutation.isPending}
+            />
+            <Select
+              label="Tipo de fuente"
+              name="sourceType"
+              value={sourceType}
+              onChange={(e) => setSourceType(e.target.value as ConnectedSourceType)}
+              options={SOURCE_TYPE_OPTIONS}
+              disabled={createSourceMutation.isPending}
+            />
+            <Input
+              label="Descripción o alcance (opcional)"
+              name="sourceDescription"
+              placeholder="Ej. Documentación oficial de RRHH y procedimientos de incorporación."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={createSourceMutation.isPending}
+            />
+          </form>
+        </SideDrawer>
       )}
     </div>
   );

@@ -8,16 +8,16 @@ import {
   Search,
   Trash2,
   User,
-  X,
 } from 'lucide-react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
 import { DocumentLinkPicker, LinkedDocumentsBadges } from '@/components/ui/DocumentLinkPicker';
 import { Input } from '@/components/ui/Input';
 import { Select, type SelectOption } from '@/components/ui/Select';
+import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
 import {
   decisionFormSchema,
@@ -261,142 +261,138 @@ export function DecisionsPage() {
         </Alert>
       )}
 
-      {/* Create / Edit Form */}
-      {isFormOpen && canWrite && (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>{editingId ? 'Editar decisión' : 'Registrar nueva decisión'}</CardTitle>
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(false)}
-              aria-label="Cerrar formulario de decisión"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {formError && <Alert variant="danger">{formError}</Alert>}
+      {/* Create / Edit Slide-Over Drawer */}
+      {canWrite && (
+        <SideDrawer
+          open={isFormOpen}
+          onClose={() => setIsFormOpen(false)}
+          title={editingId ? 'Editar decisión' : 'Registrar nueva decisión'}
+          description="Documenta el acuerdo, motivo, resultado esperado, responsable y documentos de respaldo."
+          badge={<Badge variant="info">Decisions</Badge>}
+          closeLabel="Cerrar formulario de decisión"
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                onClick={() => setIsFormOpen(false)}
+                disabled={isSaving}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="decision-drawer-form"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                isLoading={isSaving}
+              >
+                {editingId ? 'Guardar cambios' : 'Registrar decisión'}
+              </Button>
+            </div>
+          }
+        >
+          <form id="decision-drawer-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {formError && <Alert variant="danger">{formError}</Alert>}
 
+            <Input
+              label="Título de la decisión"
+              name="decisionTitle"
+              placeholder="Ej. Priorizar Fase 1 de memoria documental y RBAC antes de integraciones"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={isSaving}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <Input
-                label="Título de la decisión"
-                name="decisionTitle"
-                placeholder="Ej. Priorizar Fase 1 de memoria documental y RBAC antes de integraciones"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                label="Fecha"
+                name="decisionDate"
+                type="date"
+                value={decisionDate}
+                onChange={(e) => setDecisionDate(e.target.value)}
                 disabled={isSaving}
               />
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Input
-                  label="Fecha"
-                  name="decisionDate"
-                  type="date"
-                  value={decisionDate}
-                  onChange={(e) => setDecisionDate(e.target.value)}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Estado"
-                  name="decisionStatus"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as DecisionStatus)}
-                  options={STATUS_OPTIONS}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Proyecto relacionado"
-                  name="decisionProject"
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  options={projectOptions}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Responsable"
-                  name="decisionOwner"
-                  value={ownerId}
-                  onChange={(e) => setOwnerId(e.target.value)}
-                  options={ownerOptions}
-                  disabled={isSaving}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="decisionDescription" className="block text-xs font-semibold text-navy">
-                  Descripción del acuerdo
-                </label>
-                <textarea
-                  id="decisionDescription"
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="¿Qué se acordó concretamente?"
-                  disabled={isSaving}
-                  className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-sm text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label htmlFor="decisionRationale" className="block text-xs font-semibold text-navy">
-                    Motivo de la decisión
-                  </label>
-                  <textarea
-                    id="decisionRationale"
-                    rows={3}
-                    value={rationale}
-                    onChange={(e) => setRationale(e.target.value)}
-                    placeholder="¿Por qué se tomó esta decisión y qué alternativas se evaluaron?"
-                    disabled={isSaving}
-                    className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="decisionOutcome" className="block text-xs font-semibold text-navy">
-                    Resultado esperado (opcional)
-                  </label>
-                  <textarea
-                    id="decisionOutcome"
-                    rows={3}
-                    value={expectedOutcome}
-                    onChange={(e) => setExpectedOutcome(e.target.value)}
-                    placeholder="¿Qué impacto operativo o métrica esperamos verificar?"
-                    disabled={isSaving}
-                    className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                  />
-                </div>
-              </div>
-
-              <DocumentLinkPicker
-                documents={documents}
-                selectedIds={documentIds}
-                onChange={setDocumentIds}
+              <Select
+                label="Estado"
+                name="decisionStatus"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as DecisionStatus)}
+                options={STATUS_OPTIONS}
                 disabled={isSaving}
               />
+              <Select
+                label="Proyecto relacionado"
+                name="decisionProject"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                options={projectOptions}
+                disabled={isSaving}
+              />
+              <Select
+                label="Responsable"
+                name="decisionOwner"
+                value={ownerId}
+                onChange={(e) => setOwnerId(e.target.value)}
+                options={ownerOptions}
+                disabled={isSaving}
+              />
+            </div>
 
-              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="h-10 w-full sm:h-8 sm:w-auto"
-                  onClick={() => setIsFormOpen(false)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="h-10 w-full sm:h-8 sm:w-auto"
-                  isLoading={isSaving}
-                >
-                  {editingId ? 'Guardar cambios' : 'Registrar decisión'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+            <div className="space-y-1.5">
+              <label htmlFor="decisionDescription" className="block text-xs font-semibold text-navy">
+                Descripción del acuerdo
+              </label>
+              <textarea
+                id="decisionDescription"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="¿Qué se acordó concretamente?"
+                disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="decisionRationale" className="block text-xs font-semibold text-navy">
+                Motivo de la decisión
+              </label>
+              <textarea
+                id="decisionRationale"
+                rows={3}
+                value={rationale}
+                onChange={(e) => setRationale(e.target.value)}
+                placeholder="¿Por qué se tomó esta decisión y qué alternativas se evaluaron?"
+                disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="decisionOutcome" className="block text-xs font-semibold text-navy">
+                Resultado esperado (opcional)
+              </label>
+              <textarea
+                id="decisionOutcome"
+                rows={3}
+                value={expectedOutcome}
+                onChange={(e) => setExpectedOutcome(e.target.value)}
+                placeholder="¿Qué impacto operativo o métrica esperamos verificar?"
+                disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-xs"
+              />
+            </div>
+
+            <DocumentLinkPicker
+              documents={documents}
+              selectedIds={documentIds}
+              onChange={setDocumentIds}
+              disabled={isSaving}
+            />
+          </form>
+        </SideDrawer>
       )}
 
       {/* Search & Project Filter */}

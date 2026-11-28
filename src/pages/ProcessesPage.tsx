@@ -6,16 +6,16 @@ import {
   Search,
   Trash2,
   User,
-  X,
 } from 'lucide-react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
 import { DocumentLinkPicker, LinkedDocumentsBadges } from '@/components/ui/DocumentLinkPicker';
 import { Input } from '@/components/ui/Input';
 import { Select, type SelectOption } from '@/components/ui/Select';
+import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
 import { DOCUMENT_CATEGORIES } from '@/features/memory/constants';
 import { useOrganizationDocuments } from '@/features/memory/hooks';
@@ -245,130 +245,127 @@ export function ProcessesPage() {
         </Alert>
       )}
 
-      {/* Create / Edit Form */}
-      {isFormOpen && canWrite && (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>{editingId ? 'Editar procedimiento' : 'Documentar nuevo proceso'}</CardTitle>
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(false)}
-              aria-label="Cerrar formulario de proceso"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {formError && <Alert variant="danger">{formError}</Alert>}
+      {/* Create / Edit Slide-Over Drawer */}
+      {canWrite && (
+        <SideDrawer
+          open={isFormOpen}
+          onClose={() => setIsFormOpen(false)}
+          title={editingId ? 'Editar procedimiento' : 'Documentar nuevo proceso'}
+          description="Define categoría, responsable, pasos ordenados y documentos oficiales de respaldo."
+          badge={<Badge variant="info">Processes</Badge>}
+          closeLabel="Cerrar formulario de proceso"
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                onClick={() => setIsFormOpen(false)}
+                disabled={isSaving}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="process-drawer-form"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                isLoading={isSaving}
+              >
+                {editingId ? 'Guardar cambios' : 'Publicar proceso'}
+              </Button>
+            </div>
+          }
+        >
+          <form id="process-drawer-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {formError && <Alert variant="danger">{formError}</Alert>}
 
+            <Input
+              label="Nombre del proceso"
+              name="processTitle"
+              placeholder="Ej. Incorporación de un nuevo empleado"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={isSaving}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Categoría"
+                name="processCategory"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                options={DOCUMENT_CATEGORIES}
+                disabled={isSaving}
+              />
+              <Select
+                label="Responsable"
+                name="processOwner"
+                value={ownerId}
+                onChange={(e) => setOwnerId(e.target.value)}
+                options={ownerOptions}
+                disabled={isSaving}
+              />
+              <Select
+                label="Estado"
+                name="processStatus"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ProcessStatus)}
+                options={STATUS_OPTIONS}
+                disabled={isSaving}
+              />
               <Input
-                label="Nombre del proceso"
-                name="processTitle"
-                placeholder="Ej. Incorporación de un nuevo empleado"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                label="Versión"
+                name="processVersion"
+                type="number"
+                min={1}
+                max={999}
+                value={version}
+                onChange={(e) => setVersion(e.target.value)}
                 disabled={isSaving}
               />
+            </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Select
-                  label="Categoría"
-                  name="processCategory"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  options={DOCUMENT_CATEGORIES}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Responsable"
-                  name="processOwner"
-                  value={ownerId}
-                  onChange={(e) => setOwnerId(e.target.value)}
-                  options={ownerOptions}
-                  disabled={isSaving}
-                />
-                <Select
-                  label="Estado"
-                  name="processStatus"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as ProcessStatus)}
-                  options={STATUS_OPTIONS}
-                  disabled={isSaving}
-                />
-                <Input
-                  label="Versión"
-                  name="processVersion"
-                  type="number"
-                  min={1}
-                  max={999}
-                  value={version}
-                  onChange={(e) => setVersion(e.target.value)}
-                  disabled={isSaving}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="processSummary" className="block text-xs font-semibold text-navy">
-                  Resumen ejecutivo
-                </label>
-                <textarea
-                  id="processSummary"
-                  rows={2}
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  placeholder="Objetivo, alcance y cuándo debe ejecutarse este procedimiento..."
-                  disabled={isSaving}
-                  className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-sm text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="processSteps" className="block text-xs font-semibold text-navy">
-                  Pasos del procedimiento (uno por línea)
-                </label>
-                <textarea
-                  id="processSteps"
-                  rows={4}
-                  value={stepsText}
-                  onChange={(e) => setStepsText(e.target.value)}
-                  placeholder={
-                    'Solicitar correo y accesos a TI 48 horas antes del ingreso\nEntregar laptop y políticas firmadas en Día 1\nAsignar mentor y objetivos de 30 días en Semana 1'
-                  }
-                  disabled={isSaving}
-                  className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
-                />
-              </div>
-
-              <DocumentLinkPicker
-                documents={documents}
-                selectedIds={documentIds}
-                onChange={setDocumentIds}
+            <div className="space-y-1.5">
+              <label htmlFor="processSummary" className="block text-xs font-semibold text-navy">
+                Resumen ejecutivo
+              </label>
+              <textarea
+                id="processSummary"
+                rows={3}
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                placeholder="Objetivo, alcance y cuándo debe ejecutarse este procedimiento..."
                 disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-sm"
               />
+            </div>
 
-              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="h-10 w-full sm:h-8 sm:w-auto"
-                  onClick={() => setIsFormOpen(false)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="h-10 w-full sm:h-8 sm:w-auto"
-                  isLoading={isSaving}
-                >
-                  {editingId ? 'Guardar cambios' : 'Publicar proceso'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+            <div className="space-y-1.5">
+              <label htmlFor="processSteps" className="block text-xs font-semibold text-navy">
+                Pasos del procedimiento (uno por línea)
+              </label>
+              <textarea
+                id="processSteps"
+                rows={5}
+                value={stepsText}
+                onChange={(e) => setStepsText(e.target.value)}
+                placeholder={
+                  'Solicitar correo y accesos a TI 48 horas antes del ingreso\nEntregar laptop y políticas firmadas en Día 1\nAsignar mentor y objetivos de 30 días en Semana 1'
+                }
+                disabled={isSaving}
+                className="block w-full rounded-lg border border-border-subtle bg-surface p-3 text-base text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20 sm:text-xs"
+              />
+            </div>
+
+            <DocumentLinkPicker
+              documents={documents}
+              selectedIds={documentIds}
+              onChange={setDocumentIds}
+              disabled={isSaving}
+            />
+          </form>
+        </SideDrawer>
       )}
 
       {/* Search & Category Filter */}
