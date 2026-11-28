@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { ApiRequest, ApiResponse } from '../api/_lib/http';
+import authRegisterHandler from '../api/auth-register';
 import { loginSchema, registerSchema } from '@/features/authentication/schemas';
 import {
   createOrganizationOnboardingSchema,
@@ -87,5 +89,40 @@ describe('Stage 5 — Auth & Onboarding Validation', () => {
       status: 429,
     });
     expect(cooldown.message).toContain('42 segundos');
+  });
+
+  it('guards /api/auth-register cleanly when server service key is absent or method is invalid', async () => {
+    const prevService = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const prevSecret = process.env.SUPABASE_SECRET_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SUPABASE_SECRET_KEY;
+
+    let status = 200;
+    let body: unknown;
+    const res: ApiResponse = {
+      status(code) {
+        status = code;
+        return res;
+      },
+      setHeader() {
+        // noop
+      },
+      json(payload) {
+        body = payload;
+      },
+      end() {
+        // noop
+      },
+    };
+
+    await authRegisterHandler({ method: 'GET', headers: {} } as ApiRequest, res);
+    expect(status).toBe(405);
+
+    await authRegisterHandler({ method: 'POST', headers: {}, body: {} } as ApiRequest, res);
+    expect(status).toBe(503);
+    expect((body as { code?: string }).code).toBe('ADMIN_REGISTER_NOT_CONFIGURED');
+
+    if (prevService !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = prevService;
+    if (prevSecret !== undefined) process.env.SUPABASE_SECRET_KEY = prevSecret;
   });
 });

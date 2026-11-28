@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { getSupabaseClient, isSupabaseConfigured } from '@/integrations/supabase/client';
 import { appEnv } from '@/utils/env';
 import { AppError } from '@/utils/errors';
+import { resolveApiBaseUrl } from './ai.service';
 
 export function getAuthRedirectBaseUrl(): string | undefined {
   if (appEnv.appUrl) {
@@ -113,16 +114,72 @@ export const authService = {
 
   async signUp(input: SignUpInput): Promise<SignUpResult> {
     const supabase = getSupabaseClient();
-    const baseUrl = getAuthRedirectBaseUrl();
-    const emailRedirectTo = baseUrl ? `${baseUrl}/auth/login` : undefined;
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const cleanName = input.fullName.trim();
 
+    // 1. Prefer instant server-side registration (`email_confirm: true`) when `/api/auth-register`
+    // is configured on Vercel, avoiding SMTP timeouts or email confirmation hoops completely.
+    try {
+      const base = resolveApiBaseUrl();
+      const apiRes = await fetch(`${base}/api/auth-register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: cleanName,
+          email: normalizedEmail,
+          password: input.password,
+        }),
+      });
+
+      const contentType = apiRes.headers.get('content-type') ?? '';
+      if (contentType.includes('application/json')) {
+        const payload = (await apiRes.json()) as { ok?: boolean; code?: string; error?: string };
+
+        if (apiRes.ok && payload.ok) {
+          const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password: input.password,
+          });
+          if (signInErr || !signInData.session) {
+            throw mapSupabaseAuthError(signInErr ?? { message: 'Cuenta creada, inicia sesión.' });
+          }
+          return {
+            user: signInData.user,
+            session: signInData.session,
+            requiresEmailConfirmation: false,
+          };
+        }
+
+        if (apiRes.status === 409 || payload.code === 'USER_ALREADY_EXISTS') {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            payload.error || 'Ya existe una cuenta registrada con este correo electrónico.',
+            { status: 409 },
+          );
+        }
+
+        if (apiRes.status === 400) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            payload.error || 'Verifica los datos ingresados.',
+            { status: 400 },
+          );
+        }
+      }
+    } catch (err) {
+      if (err instanceof AppError) {
+        throw err;
+      }
+      // Network/local Vite dev fallback -> proceed with direct Supabase client signUp
+    }
+
+    // 2. Direct Supabase Auth signUp without emailRedirectTo (requires Confirm email = OFF in Supabase)
     const { data, error } = await supabase.auth.signUp({
-      email: input.email.trim().toLowerCase(),
+      email: normalizedEmail,
       password: input.password,
       options: {
-        emailRedirectTo,
         data: {
-          full_name: input.fullName.trim(),
+          full_name: cleanName,
         },
       },
     });
@@ -131,7 +188,7 @@ export const authService = {
       throw mapSupabaseAuthError(error);
     }
 
-    // Supabase returns a user with empty identities[] (and sends NO email) when the email is already registered
+    // Supabase returns a user with empty identities[] when the email is already registered
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       throw new AppError(
         'VALIDATION_ERROR',
@@ -145,24 +202,6 @@ export const authService = {
       session: data.session,
       requiresEmailConfirmation: Boolean(data.user && !data.session),
     };
-  },
-
-  async resendSignupConfirmation(email: string): Promise<void> {
-    const supabase = getSupabaseClient();
-    const baseUrl = getAuthRedirectBaseUrl();
-    const emailRedirectTo = baseUrl ? `${baseUrl}/auth/login` : undefined;
-
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: email.trim().toLowerCase(),
-      options: {
-        emailRedirectTo,
-      },
-    });
-
-    if (error) {
-      throw mapSupabaseAuthError(error);
-    }
   },
 
   async signIn(input: SignInInput): Promise<{ user: User; session: Session }> {
