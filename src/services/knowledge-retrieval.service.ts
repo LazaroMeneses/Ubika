@@ -2,7 +2,8 @@ import { MyceliumGraphAdapter } from '@/integrations/mycelium/adapter';
 import type { MyceliumNodeSummary } from '@/integrations/mycelium/types';
 import { getSupabaseClient } from '@/integrations/supabase/client';
 import type { DecisionStatus, ProjectStatus } from '@/types/domain';
-import { aiService } from './ai.service';
+import { aiService, type AssistantExecutiveReport } from './ai.service';
+import type { ExecutedAssistantAction } from './assistant-actions.service';
 
 export type CitationEntityType = 'document' | 'process' | 'decision' | 'project' | 'mycelium_node';
 
@@ -28,14 +29,16 @@ export interface StructuredAssistantResponse {
   missingInformation: string[];
   citations: AssistantCitation[];
   engineUsed:
-    | 'gemini_rag'
-    | 'gemini_rag_mycelium'
-    | 'supabase_hybrid'
-    | 'supabase_with_mycelium'
-    | 'demo_sandbox';
+  | 'gemini_rag'
+  | 'gemini_rag_mycelium'
+  | 'supabase_hybrid'
+  | 'supabase_with_mycelium'
+  | 'demo_sandbox';
   aiModel?: string;
   isDemoData: boolean;
   myceliumStatusNote?: string;
+  executedActions?: ExecutedAssistantAction[];
+  report?: AssistantExecutiveReport;
 }
 
 export interface RetrievedDocumentChunk {
@@ -180,7 +183,7 @@ function isProcessIntent(query: string): boolean {
 
 function isGeneralOverviewIntent(query: string): boolean {
   const q = normalizeForMatch(query);
-  return /(hola|buenas|ayuda|que sabes|que tienes|que hay|resumen general|estado general|memoria|empresa|organizacion|todo lo que|informacion)/.test(
+  return /(hola|buenas|ayuda|que sabes|que tienes|que hay|resumen|reporte|informe|acta|estado general|memoria|empresa|organizacion|todo lo que|informacion|crea|crear|agrega|agregar|modifica|modificar|actualiza|actualizar|cambia|cambiar|elimina|eliminar)/.test(
     q,
   );
 }

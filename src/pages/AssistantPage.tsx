@@ -33,7 +33,7 @@ import { toAppError } from '@/utils/errors';
 import { formatRelativeTime } from '@/utils/format';
 
 export function AssistantPage() {
-  const { user, activeOrganization } = useAuth();
+  const { user, activeOrganization, activeRole } = useAuth();
   const myceliumStatusQuery = useMyceliumStatus();
   const aiHealthQuery = useAIHealth();
 
@@ -159,6 +159,7 @@ export function AssistantPage() {
         organizationId: activeOrganization.id,
         organizationName: activeOrganization.name,
         userId: user.id,
+        userRole: activeRole,
         conversationId: targetConversationId,
         query: clean,
         mode: effectiveMode,
@@ -413,12 +414,34 @@ export function AssistantPage() {
                 <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
                   {mode === 'demo'
                     ? 'Toca un escenario para ver cómo UBIKA cita fuentes, declara inferencias y reporta vacíos.'
-                    : 'Busca en documentos indexados, procesos, decisiones y proyectos de tu organización.'}
+                    : 'Consulta tu memoria, genera reportes ejecutivos o pídele crear y actualizar proyectos, decisiones y procesos.'}
                 </p>
 
                 {/* Mobile: sleek vertical quick-prompt list; Desktop: 3-col cards */}
                 <div className="mt-3.5 grid gap-2 text-left sm:mt-5 sm:grid-cols-3 sm:gap-2.5">
-                  {DEMO_PROMPT_PRESETS.map((preset) => (
+                  {(mode === 'demo'
+                    ? DEMO_PROMPT_PRESETS
+                    : [
+                        {
+                          id: 'report',
+                          label: 'Reporte ejecutivo',
+                          question:
+                            'Genera un reporte ejecutivo completo con el estado actual de nuestros proyectos, decisiones y procesos.',
+                        },
+                        {
+                          id: 'update-prj',
+                          label: 'Gestionar proyectos',
+                          question:
+                            'Agrega 3 tareas pendientes clave al proyecto activo actual para cumplir su fecha meta.',
+                        },
+                        {
+                          id: 'doc-proc',
+                          label: 'Crear proceso',
+                          question:
+                            'Crea un proceso operativo de incorporación de nuevos miembros con 4 pasos claros.',
+                        },
+                      ]
+                  ).map((preset) => (
                     <button
                       key={preset.id}
                       type="button"

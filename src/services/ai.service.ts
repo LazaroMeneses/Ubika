@@ -18,11 +18,91 @@ export interface AISynthesisEvidenceItem {
   excerpt: string;
 }
 
+export type AssistantActionType =
+  | 'create_project'
+  | 'update_project'
+  | 'delete_project'
+  | 'create_decision'
+  | 'update_decision'
+  | 'delete_decision'
+  | 'create_process'
+  | 'update_process'
+  | 'delete_process';
+
+export interface ProposedAssistantActionPayload {
+  type: AssistantActionType;
+  targetId?: string;
+  targetLabel?: string;
+  name?: string;
+  title?: string;
+  code?: string;
+  category?: string;
+  description?: string;
+  summary?: string;
+  rationale?: string;
+  expectedOutcome?: string;
+  status?: string;
+  priority?: string;
+  ownerId?: string;
+  projectId?: string;
+  startDate?: string;
+  targetDate?: string;
+  decisionDate?: string;
+  version?: number;
+  pendingItems?: string[];
+  addPendingItems?: string[];
+  removePendingItems?: string[];
+  steps?: string[];
+  addSteps?: string[];
+}
+
+export interface AssistantExecutiveReport {
+  title: string;
+  category: string;
+  markdown: string;
+}
+
+export interface WorkspaceCatalogSnapshot {
+  projects: Array<{
+    id: string;
+    name: string;
+    code: string | null;
+    status: string;
+    priority: string;
+    targetDate: string | null;
+    ownerName: string | null;
+    pendingItems: string[];
+  }>;
+  processes: Array<{
+    id: string;
+    title: string;
+    category: string;
+    status: string;
+    version: number;
+    stepsCount: number;
+  }>;
+  decisions: Array<{
+    id: string;
+    title: string;
+    status: string;
+    decisionDate: string;
+    projectName: string | null;
+  }>;
+  members: Array<{
+    userId: string;
+    fullName: string;
+    email: string;
+    role: string;
+  }>;
+}
+
 export interface AISynthesisResult {
   summary: string;
   sourcedClaims: Array<{ statement: string; citationIds: string[] }>;
   inferences: string[];
   missingInformation: string[];
+  actions?: ProposedAssistantActionPayload[];
+  report?: AssistantExecutiveReport;
   provider: string;
   model: string;
 }
@@ -167,6 +247,7 @@ export const aiService = {
       totalDecisions: number;
       totalProcesses: number;
     };
+    workspaceCatalog?: WorkspaceCatalogSnapshot;
   }): Promise<AISynthesisResult | null> {
     const token = await getCurrentAccessToken();
     if (!token) return null;

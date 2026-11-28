@@ -1,7 +1,12 @@
 import { getSupabaseClient } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/database.types';
+import type { OrganizationRole } from '@/types/domain';
 import { AppError } from '@/utils/errors';
-import { aiService } from './ai.service';
+import { aiService, type AssistantExecutiveReport } from './ai.service';
+import {
+  assistantActionsService,
+  type ExecutedAssistantAction,
+} from './assistant-actions.service';
 import { queryDemoSandboxMemory } from './demo-memory.service';
 import {
   buildGroundedResponse,
@@ -42,6 +47,7 @@ export interface SendAssistantQueryInput {
   organizationId: string;
   organizationName?: string;
   userId: string;
+  userRole?: OrganizationRole | null;
   conversationId: string;
   query: string;
   mode: AssistantMode;
@@ -89,6 +95,16 @@ function parseStructuredResponse(raw: Json | null): StructuredAssistantResponse 
     isDemoData: Boolean(candidate.isDemoData),
     myceliumStatusNote:
       typeof candidate.myceliumStatusNote === 'string' ? candidate.myceliumStatusNote : undefined,
+    executedActions: Array.isArray(candidate.executedActions)
+      ? (candidate.executedActions as ExecutedAssistantAction[])
+      : undefined,
+    report:
+      candidate.report &&
+      typeof candidate.report === 'object' &&
+      !Array.isArray(candidate.report) &&
+      typeof (candidate.report as Record<string, unknown>).markdown === 'string'
+        ? (candidate.report as unknown as AssistantExecutiveReport)
+        : undefined,
   };
 }
 
@@ -233,14 +249,17 @@ export const assistantService = {
       const contextTerms =
         lastUserQuery && cleanQuery.length < 48 ? extractSearchTerms(lastUserQuery).slice(0, 3) : [];
 
-      const evidence = await knowledgeRetrievalService.retrieveOrganizationEvidence(
-        input.organizationId,
-        cleanQuery,
-        contextTerms,
-      );
+      const [evidence, workspaceCatalog] = await Promise.all([
+        knowledgeRetrievalService.retrieveOrganizationEvidence(
+          input.organizationId,
+          cleanQuery,
+          contextTerms,
+        ),
+        assistantActionsService.loadWorkspaceCatalog(input.organizationId),
+      ]);
       const deterministic = buildGroundedResponse(cleanQuery, evidence);
 
-      // Send FULL retrieved evidence + real workspace counts to Gemini (never truncated 260-char previews)
+      // Send FULL retrieved evidence + real workspace catalog & counts to Gemini
       const richEvidence = buildRichEvidenceForAI(evidence);
       const aiSynthesized = await aiService.synthesizeGroundedAnswer({
         organizationId: input.organizationId,
@@ -254,10 +273,24 @@ export const assistantService = {
           totalDecisions: evidence.totalDecisions ?? evidence.decisions.length,
           totalProcesses: evidence.totalProcesses ?? evidence.processes.length,
         },
+        workspaceCatalog,
       });
 
       if (aiSynthesized) {
-        const searchLabel = evidence.semanticSearchUsed ? 'Búsqueda semántica pgvector + FTS' : 'Búsqueda FTS';
+        // Execute authorized operational actions directly under caller's RLS & RBAC
+        const executedActions =
+          aiSynthesized.actions && aiSynthesized.actions.length > 0
+            ? await assistantActionsService.executeProposedActions({
+                organizationId: input.organizationId,
+                userId: input.userId,
+                userRole: input.userRole ?? null,
+                actions: aiSynthesized.actions,
+              })
+            : [];
+
+        const searchLabel = evidence.semanticSearchUsed
+          ? 'Búsqueda semántica pgvector + FTS'
+          : 'Búsqueda FTS';
         structured = {
           summary: aiSynthesized.summary,
           sourcedClaims: aiSynthesized.sourcedClaims,
@@ -268,6 +301,8 @@ export const assistantService = {
           aiModel: aiSynthesized.model,
           isDemoData: false,
           myceliumStatusNote: `${searchLabel} · ${evidence.myceliumNote}`,
+          executedActions: executedActions.length > 0 ? executedActions : undefined,
+          report: aiSynthesized.report,
         };
       } else {
         structured = deterministic;
@@ -321,6 +356,9 @@ export const assistantService = {
         metadata: {
           citations_count: structured.citations.length,
           engine: structured.engineUsed,
+          executed_actions_count:
+            structured.executedActions?.filter((a) => a.status === 'executed').length ?? 0,
+          has_report: Boolean(structured.report),
         },
       });
     }

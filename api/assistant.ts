@@ -3,6 +3,7 @@ import {
   type ConversationTurn,
   type EvidencePromptItem,
   type OrganizationContextCounts,
+  type WorkspaceCatalogForAI,
 } from './_lib/ai-provider.js';
 import {
   applyCorsHeaders,
@@ -19,6 +20,8 @@ interface AssistantRequestBody {
   evidence?: EvidencePromptItem[];
   conversationHistory?: ConversationTurn[];
   organizationContext?: OrganizationContextCounts;
+  userRole?: 'owner' | 'admin' | 'member' | 'viewer';
+  workspaceCatalog?: WorkspaceCatalogForAI;
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -59,16 +62,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  // Server-side multi-tenant verification under caller JWT & RLS
-  const { data: isMember, error: memberErr } = await authCheck.caller.supabase.rpc(
-    'is_org_member',
-    { p_org_id: organizationId },
-  );
+  // Server-side multi-tenant verification under caller JWT & RLS (also reads real caller role)
+  const { data: membershipRow, error: memberErr } = await authCheck.caller.supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', organizationId)
+    .eq('user_id', authCheck.caller.userId)
+    .maybeSingle();
 
-  if (memberErr || !isMember) {
+  if (memberErr || !membershipRow) {
     res.status(403).json({ error: 'No tienes acceso a la organización solicitada.' });
     return;
   }
+
+  const verifiedRole = membershipRow.role as 'owner' | 'admin' | 'member' | 'viewer';
 
   const evidence = Array.isArray(body?.evidence) ? body.evidence.slice(0, 16) : [];
   const conversationHistory = Array.isArray(body?.conversationHistory)
@@ -82,6 +89,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       evidence,
       conversationHistory,
       organizationContext: body?.organizationContext,
+      userRole: verifiedRole,
+      workspaceCatalog: body?.workspaceCatalog,
     });
 
     res.status(200).json(synthesized);

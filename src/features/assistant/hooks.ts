@@ -84,7 +84,7 @@ export function useSendAssistantMessageMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SendAssistantQueryInput) => assistantService.sendMessage(input),
-    onSuccess: (_data, vars) => {
+    onSuccess: (data, vars) => {
       void queryClient.invalidateQueries({
         queryKey: ['assistant', 'messages', vars.organizationId, vars.conversationId],
       });
@@ -92,6 +92,13 @@ export function useSendAssistantMessageMutation() {
         queryKey: ['assistant', 'conversations', vars.organizationId],
       });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+
+      // Refresh operational modules immediately when the assistant created/updated records
+      if (data.structuredResponse?.executedActions?.some((a) => a.status === 'executed')) {
+        void queryClient.invalidateQueries({ queryKey: ['projects'] });
+        void queryClient.invalidateQueries({ queryKey: ['decisions'] });
+        void queryClient.invalidateQueries({ queryKey: ['processes'] });
+      }
     },
   });
 }
