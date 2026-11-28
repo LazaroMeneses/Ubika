@@ -97,7 +97,7 @@ describe('Gemini API & Vercel Serverless Routes Integration', () => {
     expect(mock1.body).toEqual({
       configured: false,
       provider: 'gemini',
-      chatModel: 'gemini-2.5-flash',
+      chatModel: 'gemini-flash-lite-latest',
       embeddingModel: 'gemini-embedding-001',
       vectorDimensions: EMBEDDING_DIMENSIONS,
     });
@@ -172,7 +172,7 @@ describe('Gemini API & Vercel Serverless Routes Integration', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0]!;
-    expect(String(url)).toContain('gemini-2.5-flash:generateContent');
+    expect(String(url)).toContain('gemini-flash-lite-latest:generateContent');
     expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('test-server-only-key');
 
     // Only valid citation IDs survive; claims with zero valid IDs are stripped completely
@@ -183,7 +183,7 @@ describe('Gemini API & Vercel Serverless Routes Integration', () => {
       'No se especifica el responsable suplente en vacaciones.',
     ]);
     expect(result.provider).toBe('gemini');
-    expect(result.model).toBe('gemini-2.5-flash');
+    expect(result.model).toBe('gemini-flash-lite-latest');
   });
 
   it('normalizes 1536-dim embeddings returned by Gemini batchEmbedContents', async () => {

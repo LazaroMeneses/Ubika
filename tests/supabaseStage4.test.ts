@@ -80,8 +80,10 @@ describe('Stage 4 — Supabase Migrations & Security Hygiene', () => {
           .filter((line) => line.length > 0 && !line.startsWith('#'));
 
         expect(content).not.toMatch(/sb_secret_[A-Za-z0-9_-]+/);
+        expect(content).not.toMatch(/AQ\.[A-Za-z0-9_-]{20,}/);
+        expect(content).not.toMatch(/AIza[0-9A-Za-z_-]{20,}/);
         for (const line of activeLines) {
-          expect(line).not.toMatch(/SERVICE_ROLE|SECRET_KEY/i);
+          expect(line).not.toMatch(/SERVICE_ROLE|SECRET_KEY|GEMINI_API_KEY/i);
         }
       }
     }

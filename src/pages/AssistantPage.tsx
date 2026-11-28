@@ -176,7 +176,7 @@ export function AssistantPage() {
 
   const myceliumReady = myceliumStatusQuery.data?.state === 'ready';
   const aiConfigured = Boolean(aiHealthQuery.data?.configured);
-  const aiModelLabel = aiHealthQuery.data?.chatModel ?? 'gemini-2.5-flash';
+  const aiModelLabel = aiHealthQuery.data?.chatModel ?? 'gemini-flash-lite-latest';
 
   function renderConversationList(onPicked?: () => void) {
     if (conversationsQuery.isLoading) {

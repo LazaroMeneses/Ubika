@@ -28,7 +28,7 @@ vi.mock('@/services/ai.service', () => ({
     checkHealth: vi.fn().mockResolvedValue({
       configured: false,
       provider: 'gemini',
-      chatModel: 'gemini-2.5-flash',
+      chatModel: 'gemini-flash-lite-latest',
       embeddingModel: 'gemini-embedding-001',
       vectorDimensions: 1536,
       reachable: false,

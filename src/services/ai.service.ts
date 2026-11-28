@@ -66,7 +66,7 @@ export const aiService = {
     const fallback: AIHealthStatus = {
       configured: false,
       provider: 'gemini',
-      chatModel: 'gemini-2.5-flash',
+      chatModel: 'gemini-flash-lite-latest',
       embeddingModel: 'gemini-embedding-001',
       vectorDimensions: 1536,
       reachable: false,
@@ -87,7 +87,7 @@ export const aiService = {
       return {
         configured: Boolean(data.configured),
         provider: data.provider ?? 'gemini',
-        chatModel: data.chatModel ?? 'gemini-2.5-flash',
+        chatModel: data.chatModel ?? 'gemini-flash-lite-latest',
         embeddingModel: data.embeddingModel ?? 'gemini-embedding-001',
         vectorDimensions: data.vectorDimensions ?? 1536,
         reachable: true,

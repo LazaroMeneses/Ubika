@@ -114,7 +114,7 @@ class GeminiAIProvider implements AIProviderAdapter {
 
   constructor() {
     this.apiKey = process.env.GEMINI_API_KEY?.trim() || undefined;
-    this.chatModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    this.chatModel = process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest';
     this.embeddingModel = process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'gemini-embedding-001';
   }
 
