@@ -45,8 +45,8 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-cloud text-navy">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border-subtle bg-surface lg:flex">
+      {/* Desktop Sidebar (viewport-locked, independent from main content height) */}
+      <aside className="hidden h-screen w-64 shrink-0 flex-col border-r border-border-subtle bg-surface lg:sticky lg:top-0 lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-border-subtle px-5">
           <UbikaMark variant="primary-horizontal" sizeClassName="h-7" />
           <Badge variant="neutral" className="font-mono text-[11px]">
@@ -199,7 +199,7 @@ export function AppShell() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Badge variant="verified">Etapa 7 · Memory & Documents</Badge>
+              <Badge variant="verified">Etapa 8 · UBIKA Assistant</Badge>
             </div>
           </div>
         </header>

@@ -60,14 +60,14 @@ export const SERVICE_REGISTRY: readonly ServiceDescriptor[] = [
     id: 'knowledge_retrieval',
     name: 'Knowledge Retrieval Service',
     targetStage: 8,
-    implemented: false,
+    implemented: true,
     responsibility: 'Búsqueda híbrida (FTS + pgvector) y enriquecimiento opcional con Mycelium.',
   },
   {
     id: 'assistant',
     name: 'UBIKA Assistant Service',
     targetStage: 8,
-    implemented: false,
+    implemented: true,
     responsibility: 'Conversaciones persistidas con evidencia citada, inferencias y detección de vacíos.',
   },
   {

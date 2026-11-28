@@ -12,6 +12,7 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   'document.updated': 'actualizó la clasificación de un documento',
   'document.deleted': 'eliminó un documento de la memoria',
   'source.created': 'registró una fuente de conocimiento',
+  'assistant.queried': 'consultó la memoria empresarial en UBIKA Assistant',
   'project.created': 'registró un nuevo proyecto',
   'project.updated': 'actualizó el estado de un proyecto',
   'decision.created': 'documentó una decisión empresarial',

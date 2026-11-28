@@ -60,3 +60,26 @@ En **Authentication → URL Configuration**:
   - `http://localhost:5173/**`
   - `capacitor://localhost`
   - `http://localhost`
+
+---
+
+## Despliegue de Edge Functions (Etapas 7 y 8)
+
+Las Edge Functions están listas en `supabase/functions/`:
+- `process-document`: procesamiento en servidor para `text/plain` y `text/markdown` invocando `save_document_chunks`.
+- `mycelium-proxy`: proxy autenticado de solo lectura hacia los 8 endpoints verificados de `mycelium-hq/ai-brain-starter/services/memory-api`.
+
+```bash
+# Configurar secretos SOLO en el servidor (nunca en VITE_*)
+npx supabase secrets set MYCELIUM_API_URL=https://tu-instancia-mycelium.ejemplo
+npx supabase secrets set MEMORY_API_TOKEN=tu-token-privado
+
+# Desplegar funciones
+npx supabase functions deploy process-document
+npx supabase functions deploy mycelium-proxy
+```
+
+Luego configura en `.env.local` / Vercel:
+```text
+VITE_MYCELIUM_PROXY_URL=https://vffvefbvfzdjwaactbbl.supabase.co/functions/v1/mycelium-proxy
+```

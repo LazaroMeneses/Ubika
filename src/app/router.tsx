@@ -5,6 +5,7 @@ import {
   PublicOnlyRoute,
 } from '@/features/authentication/RouteGuards';
 import { AppShell } from '@/layouts/AppShell';
+import { AssistantPage } from '@/pages/AssistantPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { MemoryPage } from '@/pages/MemoryPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
@@ -38,7 +39,7 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="memory" element={<MemoryPage />} />
-          <Route path="assistant" element={<WorkspaceModulePage moduleId="assistant" />} />
+          <Route path="assistant" element={<AssistantPage />} />
           <Route path="projects" element={<WorkspaceModulePage moduleId="projects" />} />
           <Route path="decisions" element={<WorkspaceModulePage moduleId="decisions" />} />
           <Route path="processes" element={<WorkspaceModulePage moduleId="processes" />} />
