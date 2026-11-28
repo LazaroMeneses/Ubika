@@ -351,8 +351,10 @@ export function DashboardPage() {
               </ul>
             ) : (
               <p className="py-4 text-xs leading-relaxed text-ink-secondary">
-                No hay proyectos activos registrados todavía. Podrás administrarlos desde{' '}
-                <span className="font-medium text-navy">Projects</span> (Etapa 9).
+                No hay proyectos activos registrados todavía.{' '}
+                <Link to="/projects" className="font-semibold text-electric-dark hover:underline">
+                  Crear primer proyecto →
+                </Link>
               </p>
             )}
           </CardContent>

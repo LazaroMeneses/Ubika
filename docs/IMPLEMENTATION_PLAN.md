@@ -12,7 +12,7 @@
 | **Etapa 6** | Workspace operativo, Dashboard con métricas reales, Settings (perfil, org, miembros y roles) | Completada | Indicadores derivados de tablas reales (`documents`, `connected_sources`, `projects`, `decisions`, `conversations`, `activity_logs`), Settings con invitaciones y RBAC verificado |
 | **Etapa 7** | Módulo Memory & Documents: subida a Storage, estados, metadatos, procesador real y eliminación segura | Completada | Subida a Storage privado con SHA-256, extractores reales (`pdfjs-dist`, `mammoth`, UTF-8/MD), chunking en `document_chunks`, Signed URLs, inspector, fuentes y `soft_delete_document` |
 | **Etapa 8** | UBIKA Assistant + recuperación híbrida + adaptador Mycelium proxy + Modo Demo separado (3 casos de uso) | Completada | Conversaciones persistidas, recuperación real sobre `document_chunks`/`processes`/`decisions`/`projects`, citas clicables vía Signed URLs, Edge Function `mycelium-proxy` y Modo Demo separado |
-| **Etapa 9** | Módulos Projects, Decisions y Processes vinculados a documentos y actividad real | Pendiente | CRUD completo con relaciones N:M y consultas integradas |
+| **Etapa 9** | Módulos Projects, Decisions y Processes vinculados a documentos y actividad real | Completada | CRUD completo con responsables, pendientes/pasos, vínculos N:M (`project_documents`, `decision_documents`, `process_documents`) con Signed URLs, RBAC y 10/10 servicios implementados |
 | **Etapa 10** | Capacitor Android: configuración, áreas seguras, carga de archivos móvil y APK de prueba | Pendiente | `cap sync android` + `./gradlew assembleDebug` usando JDK 21 |
 
 ---

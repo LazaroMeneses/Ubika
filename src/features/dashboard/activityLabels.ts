@@ -14,9 +14,14 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   'source.created': 'registró una fuente de conocimiento',
   'assistant.queried': 'consultó la memoria empresarial en UBIKA Assistant',
   'project.created': 'registró un nuevo proyecto',
-  'project.updated': 'actualizó el estado de un proyecto',
+  'project.updated': 'actualizó un proyecto operativo',
+  'project.deleted': 'eliminó un proyecto',
   'decision.created': 'documentó una decisión empresarial',
+  'decision.updated': 'actualizó una decisión registrada',
+  'decision.deleted': 'eliminó una decisión',
   'process.created': 'documentó un procedimiento operativo',
+  'process.updated': 'actualizó un procedimiento operativo',
+  'process.deleted': 'eliminó un procedimiento operativo',
 };
 
 export function describeActivityAction(

@@ -199,7 +199,7 @@ export function AppShell() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Badge variant="verified">Etapa 8 · UBIKA Assistant</Badge>
+              <Badge variant="verified">Etapa 9 · Operaciones completas</Badge>
             </div>
           </div>
         </header>

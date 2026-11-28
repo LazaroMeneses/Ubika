@@ -7,10 +7,12 @@ import {
 import { AppShell } from '@/layouts/AppShell';
 import { AssistantPage } from '@/pages/AssistantPage';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { DecisionsPage } from '@/pages/DecisionsPage';
 import { MemoryPage } from '@/pages/MemoryPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
+import { ProcessesPage } from '@/pages/ProcessesPage';
+import { ProjectsPage } from '@/pages/ProjectsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
-import { WorkspaceModulePage } from '@/pages/WorkspaceModulePage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
@@ -34,15 +36,15 @@ export function AppRoutes() {
         <Route path="/onboarding" element={<OnboardingPage />} />
       </Route>
 
-      {/* Protected Multi-Tenant Workspace */}
+      {/* Protected Multi-Tenant Workspace (All 7 core modules active) */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="assistant" element={<AssistantPage />} />
-          <Route path="projects" element={<WorkspaceModulePage moduleId="projects" />} />
-          <Route path="decisions" element={<WorkspaceModulePage moduleId="decisions" />} />
-          <Route path="processes" element={<WorkspaceModulePage moduleId="processes" />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="decisions" element={<DecisionsPage />} />
+          <Route path="processes" element={<ProcessesPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
