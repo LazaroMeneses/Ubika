@@ -199,16 +199,19 @@ export function AuthProvider({
 
   const signOut = useCallback(async () => {
     const currentUserId = session?.user?.id;
-    await authService.signOut();
-    if (currentUserId) {
-      clearStoredOrgId(currentUserId);
+    try {
+      await authService.signOut();
+    } finally {
+      if (currentUserId) {
+        clearStoredOrgId(currentUserId);
+      }
+      setSession(null);
+      setProfile(null);
+      setMemberships([]);
+      setActiveOrgId(null);
+      setContextError(null);
+      queryClient.clear();
     }
-    setSession(null);
-    setProfile(null);
-    setMemberships([]);
-    setActiveOrgId(null);
-    setContextError(null);
-    queryClient.clear();
   }, [queryClient, session?.user?.id]);
 
   const clearPasswordRecovery = useCallback(() => {

@@ -101,6 +101,17 @@ export const authService = {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase.auth.getSession();
     if (error) {
+      const msg = (error.message ?? '').toLowerCase();
+      if (
+        msg.includes('refresh token') ||
+        msg.includes('invalid_grant') ||
+        msg.includes('session not found') ||
+        error.status === 400
+      ) {
+        // Stale or revoked session (e.g. deleted test account): clear local tokens cleanly
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        return null;
+      }
       throw mapSupabaseAuthError(error);
     }
     return data.session;
@@ -222,7 +233,8 @@ export const authService = {
     const supabase = getSupabaseClient();
     const { error } = await supabase.auth.signOut();
     if (error) {
-      throw mapSupabaseAuthError(error);
+      // Always guarantee localStorage tokens are wiped even if the account/session was already deleted server-side
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     }
   },
 
