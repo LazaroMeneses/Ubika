@@ -24,7 +24,10 @@ const envSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+    .transform((value) => (value && value.length > 0 ? value : undefined))
+    .refine((value) => !value || !/[\r\n\s]/.test(value), {
+      message: 'VITE_SUPABASE_ANON_KEY no puede contener espacios ni saltos de línea.',
+    }),
   VITE_APP_NAME: z
     .string()
     .trim()

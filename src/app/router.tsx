@@ -5,8 +5,9 @@ import {
   PublicOnlyRoute,
 } from '@/features/authentication/RouteGuards';
 import { AppShell } from '@/layouts/AppShell';
-import { FoundationOverviewPage } from '@/pages/FoundationOverviewPage';
+import { DashboardPage } from '@/pages/DashboardPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
+import { SettingsPage } from '@/pages/SettingsPage';
 import { WorkspaceModulePage } from '@/pages/WorkspaceModulePage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -23,7 +24,7 @@ export function AppRoutes() {
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
 
-      {/* Password Recovery completion route (requires active recovery session from email link) */}
+      {/* Password Recovery completion route */}
       <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
 
       {/* Authenticated Enterprise Onboarding Route */}
@@ -34,13 +35,13 @@ export function AppRoutes() {
       {/* Protected Multi-Tenant Workspace */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
-          <Route index element={<FoundationOverviewPage />} />
+          <Route index element={<DashboardPage />} />
           <Route path="memory" element={<WorkspaceModulePage moduleId="memory" />} />
           <Route path="assistant" element={<WorkspaceModulePage moduleId="assistant" />} />
           <Route path="projects" element={<WorkspaceModulePage moduleId="projects" />} />
           <Route path="decisions" element={<WorkspaceModulePage moduleId="decisions" />} />
           <Route path="processes" element={<WorkspaceModulePage moduleId="processes" />} />
-          <Route path="settings" element={<WorkspaceModulePage moduleId="settings" />} />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
 

@@ -199,7 +199,7 @@ export function AppShell() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Badge variant="verified">Etapa 5 · Auth y Organizaciones</Badge>
+              <Badge variant="verified">Etapa 6 · Workspace y RBAC</Badge>
             </div>
           </div>
         </header>

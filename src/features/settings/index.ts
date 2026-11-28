@@ -1,2 +1,6 @@
-// Feature module boundary: Settings, Members & RBAC (Target: Stage 6)
-export const SETTINGS_FEATURE_STAGE = 6;
+export * from './hooks';
+export * from './schemas';
+export { AccountSecuritySection } from './components/AccountSecuritySection';
+export { OrganizationSettingsSection } from './components/OrganizationSettingsSection';
+export { ProfileSettingsSection } from './components/ProfileSettingsSection';
+export { TeamAndRolesSection } from './components/TeamAndRolesSection';

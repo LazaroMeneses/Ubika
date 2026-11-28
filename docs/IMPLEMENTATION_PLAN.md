@@ -9,7 +9,7 @@
 | **Etapa 3** | Base React + TypeScript + Vite + Tailwind CSS + sistema visual UBIKA + esqueleto modular | Completada | `tsc`, `eslint`, `vitest`, `vite build` en verde |
 | **Etapa 4** | Supabase: migraciones SQL versionadas, `pgvector`, RLS, Storage policies y tipos generados | Completada | SQL aplicado en Supabase remoto, RLS activo y migración `0005` de grants para `authenticated` añadida |
 | **Etapa 5** | Autenticación (Supabase Auth), protección de rutas, onboarding y gestión de organizaciones | Completada | Login/Registro/Recuperación, guardas de rutas, onboarding de 3 pasos, RPCs reales y selector multi-org |
-| **Etapa 6** | Workspace operativo, Dashboard con métricas reales, Settings (perfil, org, miembros y roles) | Pendiente | Indicadores derivados de tablas reales y RBAC verificado |
+| **Etapa 6** | Workspace operativo, Dashboard con métricas reales, Settings (perfil, org, miembros y roles) | Completada | Indicadores derivados de tablas reales (`documents`, `connected_sources`, `projects`, `decisions`, `conversations`, `activity_logs`), Settings con invitaciones y RBAC verificado |
 | **Etapa 7** | Módulo Memory & Documents: subida a Storage, estados, metadatos, procesador real y eliminación segura | Pendiente | Ciclo `uploaded -> processing -> indexed/failed` trazable |
 | **Etapa 8** | UBIKA Assistant + recuperación híbrida + adaptador Mycelium proxy + Modo Demo separado (3 casos de uso) | Pendiente | Respuestas con fuentes/inferencias/vacíos y citas verificables |
 | **Etapa 9** | Módulos Projects, Decisions y Processes vinculados a documentos y actividad real | Pendiente | CRUD completo con relaciones N:M y consultas integradas |

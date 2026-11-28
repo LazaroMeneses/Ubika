@@ -39,7 +39,7 @@ export const SERVICE_REGISTRY: readonly ServiceDescriptor[] = [
     id: 'users',
     name: 'Users & Roles Service',
     targetStage: 6,
-    implemented: false,
+    implemented: true,
     responsibility: 'Gestión de perfiles, miembros de organización y permisos RBAC.',
   },
   {

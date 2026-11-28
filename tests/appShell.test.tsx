@@ -1,10 +1,17 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers';
 import { AppRoutes } from '@/app/router';
 import type { AuthContextValue } from '@/features/authentication/auth-context';
+import { dashboardService } from '@/services/dashboard.service';
+
+vi.mock('@/services/dashboard.service', () => ({
+  dashboardService: {
+    getOrganizationSnapshot: vi.fn(),
+  },
+}));
 
 function createAuthState(overrides?: Partial<AuthContextValue>): AuthContextValue {
   const user = {
@@ -23,7 +30,7 @@ function createAuthState(overrides?: Partial<AuthContextValue>): AuthContextValu
     companySize: '11-50',
     industry: 'Servicios B2B',
     onboardingMetadata: {
-      knowledge_sources: ['Documentos internos (PDF / DOCX / TXT)', 'Notion / Confluence'],
+      knowledge_sources: ['Documentos internos (PDF / DOCX / TXT)'],
     },
     createdBy: 'user-1',
     createdAt: '2026-11-27T00:00:00Z',
@@ -81,6 +88,41 @@ function renderAt(initialPath: string, authState: AuthContextValue) {
 }
 
 describe('UBIKA Route Protection & AppShell', () => {
+  beforeEach(() => {
+    vi.mocked(dashboardService.getOrganizationSnapshot).mockResolvedValue({
+      documents: { total: 0, indexed: 0, processing: 0, uploaded: 0, failed: 0 },
+      sources: [
+        {
+          id: 'src-1',
+          name: 'Documentos internos UBIKA',
+          sourceType: 'manual_upload',
+          status: 'active',
+          lastSyncedAt: null,
+        },
+      ],
+      recentConversations: [],
+      totalConversations: 0,
+      activeProjects: [],
+      totalActiveProjects: 0,
+      totalProjects: 0,
+      recentDecisions: [],
+      totalDecisions: 0,
+      totalProcesses: 0,
+      totalMembers: 1,
+      recentActivity: [
+        {
+          id: 'act-1',
+          action: 'organization.created',
+          entityType: 'organization',
+          actorName: 'Laura Méndez',
+          metadata: { name: 'Acme Operaciones' },
+          createdAt: '2026-11-27T19:00:00Z',
+        },
+      ],
+      fetchedAt: '2026-11-27T20:00:00Z',
+    });
+  });
+
   it('redirects unauthenticated users from protected workspace to /auth/login', () => {
     renderAt(
       '/',
@@ -116,14 +158,15 @@ describe('UBIKA Route Protection & AppShell', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders authenticated workspace with active organization context on root route', () => {
+  it('renders authenticated Dashboard with real fetched sources and activity on root route', async () => {
     renderAt('/', createAuthState());
 
     expect(
       screen.getByRole('heading', { name: /Hola, Laura\. Tu empresa tiene memoria\./i }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/Acme Operaciones/i).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/Documentos internos UBIKA/i)).toBeInTheDocument();
     expect(screen.getByText(/Mycelium Graph API \(solo lectura\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/creó el espacio de la organización/i)).toBeInTheDocument();
   });
 
   it('renders module specification transparently when visiting /memory while authenticated', () => {

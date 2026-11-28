@@ -13,7 +13,8 @@
 - **Etapa 3 (Completada):** Base funcional React 19 + TypeScript + Vite 6 + Tailwind CSS v4, tokens visuales UBIKA, layout responsive compatible con Capacitor, validaciones de entorno, adaptador contractual de Mycelium y suite de pruebas Vitest.
 - **Etapa 4 (Completada):** Entorno `.env.local` configurado con clave pública, migraciones SQL aplicadas en Supabase remoto (`supabase/migrations/0001..0005`), políticas RLS en 16 tablas, bucket privado `organization-documents` y cliente TypeScript tipado (`database.types.ts`).
 - **Etapa 5 (Completada):** Autenticación completa con Supabase Auth (registro, login, logout, recuperación y restablecimiento de contraseña, persistencia de sesión), protección de rutas (`ProtectedRoute`, `PublicOnlyRoute`, `OnboardingRoute`), Onboarding empresarial de 3 pasos (crear organización vía `create_organization_with_owner` o unirse por invitación vía `accept_organization_invitation`) y selector multi-organización en el workspace.
-- **Siguiente Etapa (Etapa 6):** Dashboard con indicadores calculados desde tablas reales de Supabase y módulo Settings (perfil, organización, miembros, invitaciones y permisos RBAC).
+- **Etapa 6 (Completada):** Dashboard operativo conectado 100% a consultas reales de Supabase (`documents`, `connected_sources`, `conversations`, `projects`, `decisions`, `processes`, `organization_members`, `activity_logs`) y módulo Settings completo con edición de perfil, organización, listado y cambio de roles RBAC, generación/revocación de códigos de invitación y cambio de contraseña.
+- **Siguiente Etapa (Etapa 7):** Módulo Memory & Documents (subida segura a Supabase Storage, clasificación, metadatos, ciclo de procesamiento real `uploaded -> processing -> indexed/failed` y eliminación segura).
 
 ---
 

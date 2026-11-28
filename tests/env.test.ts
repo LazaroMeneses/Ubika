@@ -37,4 +37,14 @@ describe('parseAppEnvironment', () => {
     expect(result.isSupabaseConfigured).toBe(false);
     expect(result.validationErrors.length).toBeGreaterThan(0);
   });
+
+  it('rejects VITE_SUPABASE_ANON_KEY values containing newlines or spaces', () => {
+    const result = parseAppEnvironment({
+      VITE_SUPABASE_URL: 'https://demo-project.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'sb_publishable_abc123\nVITE_APP_NAME=UBIKA',
+    });
+
+    expect(result.isSupabaseConfigured).toBe(false);
+    expect(result.validationErrors.some((e) => e.includes('VITE_SUPABASE_ANON_KEY'))).toBe(true);
+  });
 });
