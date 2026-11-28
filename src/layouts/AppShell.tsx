@@ -231,7 +231,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:py-8 lg:pb-10">
+        <main className="keyboard-safe-main mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:py-8 lg:pb-10">
           <Outlet />
         </main>
 

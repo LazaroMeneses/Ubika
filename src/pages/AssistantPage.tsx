@@ -244,8 +244,8 @@ export function AssistantPage() {
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
-      {/* Compact Editorial Header */}
-      <header className="flex flex-col gap-2.5 border-b border-border-subtle pb-3 lg:flex-row lg:items-end lg:justify-between lg:pb-4">
+      {/* Compact Editorial Header (collapses automatically on mobile while typing) */}
+      <header className="keyboard-compact-hide flex flex-col gap-2.5 border-b border-border-subtle pb-3 lg:flex-row lg:items-end lg:justify-between lg:pb-4">
         <div className="min-w-0 space-y-1">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
             <Badge variant="info" className="shrink-0 text-[11px]">
@@ -369,8 +369,8 @@ export function AssistantPage() {
           </div>
         </aside>
 
-        {/* Active Chat Thread (Scrolls internally; composer stays permanently visible) */}
-        <section className="flex h-[calc(100dvh-17.25rem)] min-h-[400px] flex-col overflow-hidden rounded-2xl border border-border-subtle bg-cloud shadow-[var(--shadow-card)] sm:h-[calc(100dvh-18rem)] lg:col-span-8 lg:h-full lg:rounded-xl xl:col-span-9">
+        {/* Active Chat Thread (Scrolls internally; composer stays permanently visible above keyboard) */}
+        <section className="assistant-chat-viewport flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-cloud shadow-[var(--shadow-card)] lg:col-span-8 lg:rounded-xl xl:col-span-9">
           {/* Active Thread Context Strip on Mobile (only shown when inside an existing thread) */}
           {activeConversation && (
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-3.5 py-2 lg:hidden">
@@ -492,6 +492,16 @@ export function AssistantPage() {
                 rows={1}
                 value={draftQuery}
                 onChange={(e) => setDraftQuery(e.target.value)}
+                onFocus={() => {
+                  window.setTimeout(() => {
+                    if (
+                      threadBottomRef.current &&
+                      typeof threadBottomRef.current.scrollIntoView === 'function'
+                    ) {
+                      threadBottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                    }
+                  }, 180);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -524,12 +534,16 @@ export function AssistantPage() {
 
       {/* Mobile Conversation History Bottom Sheet */}
       {mobileHistoryOpen && (
-        <div className="fixed inset-0 z-50 flex items-end lg:hidden" role="dialog" aria-modal="true">
+        <div
+          className="keyboard-safe-dialog fixed inset-0 z-50 flex items-end lg:hidden"
+          role="dialog"
+          aria-modal="true"
+        >
           <div
             className="fixed inset-0 bg-navy/45 backdrop-blur-[2px]"
             onClick={() => setMobileHistoryOpen(false)}
           />
-          <div className="safe-pb relative flex max-h-[82dvh] w-full flex-col rounded-t-2xl bg-surface shadow-[var(--shadow-elevated)]">
+          <div className="keyboard-safe-sheet safe-pb relative flex max-h-[82dvh] w-full flex-col rounded-t-2xl bg-surface shadow-[var(--shadow-elevated)]">
             <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border-strong" />
             <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
               <span className="font-sans text-sm font-bold text-navy">

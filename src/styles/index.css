@@ -37,6 +37,10 @@
 }
 
 @layer base {
+  :root {
+    --app-viewport-height: 100dvh;
+    --keyboard-inset: 0px;
+  }
 
   html,
   body,
@@ -62,6 +66,14 @@
   input,
   textarea {
     touch-action: manipulation;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable='true'] {
+    scroll-margin-top: 5.5rem;
+    scroll-margin-bottom: 5.5rem;
   }
 
   h1,
@@ -104,7 +116,50 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* Hide fixed mobile bottom navigation cleanly while Android soft keyboard is open */
+/* Hide fixed mobile bottom navigation cleanly while Android/iOS soft keyboard is open */
 body.keyboard-open .capacitor-hide-on-keyboard {
   display: none !important;
+}
+
+/* Platform-wide mobile keyboard viewport adjustments */
+.assistant-chat-viewport {
+  height: calc(var(--app-viewport-height, 100dvh) - 17.25rem);
+  min-height: 360px;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .assistant-chat-viewport {
+    height: calc(var(--app-viewport-height, 100dvh) - 18rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .assistant-chat-viewport {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+.keyboard-safe-dialog {
+  padding-bottom: var(--keyboard-inset, 0px);
+}
+
+.keyboard-safe-sheet {
+  max-height: calc(var(--app-viewport-height, 100dvh) - 0.75rem);
+}
+
+@media (max-width: 1023px) {
+  body.keyboard-open .keyboard-compact-hide {
+    display: none !important;
+  }
+
+  body.keyboard-open .keyboard-safe-main {
+    padding-top: 0.75rem !important;
+    padding-bottom: calc(var(--keyboard-inset, 0px) + 1rem) !important;
+  }
+
+  body.keyboard-open .assistant-chat-viewport {
+    height: calc(var(--app-viewport-height, 100dvh) - 5rem);
+    min-height: 200px;
+  }
 }

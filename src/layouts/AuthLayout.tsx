@@ -60,9 +60,9 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       </aside>
 
       {/* Form Column */}
-      <main className="safe-pb flex flex-col justify-between lg:col-span-7">
+      <main className="keyboard-safe-main safe-pb flex flex-col justify-between lg:col-span-7">
         {/* Compact Editorial Hero Header on Mobile */}
-        <div className="safe-pt bg-navy px-5 pb-6 pt-5 text-cloud lg:hidden">
+        <div className="keyboard-compact-hide safe-pt bg-navy px-5 pb-6 pt-5 text-cloud lg:hidden">
           <div className="flex items-center justify-between">
             <UbikaMark variant="reverse-horizontal" sizeClassName="h-7" />
             <span className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[10px] text-neutral-gray">
