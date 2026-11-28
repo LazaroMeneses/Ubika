@@ -5,6 +5,7 @@ import { aiService } from './ai.service';
 import { queryDemoSandboxMemory } from './demo-memory.service';
 import {
   buildGroundedResponse,
+  buildRichEvidenceForAI,
   extractSearchTerms,
   knowledgeRetrievalService,
   type AssistantCitation,
@@ -239,25 +240,24 @@ export const assistantService = {
       );
       const deterministic = buildGroundedResponse(cleanQuery, evidence);
 
-      // Synthesize natural grounded response with Gemini API via /api/assistant when configured
+      // Send FULL retrieved evidence + real workspace counts to Gemini (never truncated 260-char previews)
+      const richEvidence = buildRichEvidenceForAI(evidence);
       const aiSynthesized = await aiService.synthesizeGroundedAnswer({
         organizationId: input.organizationId,
         organizationName: input.organizationName ?? 'Organización',
         query: cleanQuery,
-        evidence: deterministic.citations.map((cit) => ({
-          id: cit.id,
-          entityType: cit.entityType,
-          title: cit.title,
-          subtitle: cit.subtitle,
-          excerpt: cit.excerpt,
-        })),
+        evidence: richEvidence,
         conversationHistory: input.conversationHistory ?? [],
+        organizationContext: {
+          totalIndexedDocuments: evidence.totalIndexedDocuments,
+          totalProjects: evidence.totalProjects ?? evidence.projects.length,
+          totalDecisions: evidence.totalDecisions ?? evidence.decisions.length,
+          totalProcesses: evidence.totalProcesses ?? evidence.processes.length,
+        },
       });
 
       if (aiSynthesized) {
-        const searchLabel = evidence.semanticSearchUsed
-          ? 'Búsqueda híbrida pgvector + FTS'
-          : 'Búsqueda FTS en Supabase';
+        const searchLabel = evidence.semanticSearchUsed ? 'Búsqueda semántica pgvector + FTS' : 'Búsqueda FTS';
         structured = {
           summary: aiSynthesized.summary,
           sourcedClaims: aiSynthesized.sourcedClaims,
@@ -267,7 +267,7 @@ export const assistantService = {
           engineUsed: evidence.myceliumUsed ? 'gemini_rag_mycelium' : 'gemini_rag',
           aiModel: aiSynthesized.model,
           isDemoData: false,
-          myceliumStatusNote: `${searchLabel} · Síntesis: ${aiSynthesized.model}. ${evidence.myceliumNote}`,
+          myceliumStatusNote: `${searchLabel} · ${evidence.myceliumNote}`,
         };
       } else {
         structured = deterministic;

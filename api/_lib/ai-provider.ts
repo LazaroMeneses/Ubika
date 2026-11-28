@@ -13,11 +13,19 @@ export interface ConversationTurn {
   content: string;
 }
 
+export interface OrganizationContextCounts {
+  totalIndexedDocuments: number;
+  totalProjects: number;
+  totalDecisions: number;
+  totalProcesses: number;
+}
+
 export interface GroundedSynthesisInput {
   organizationName: string;
   query: string;
   evidence: EvidencePromptItem[];
   conversationHistory: ConversationTurn[];
+  organizationContext?: OrganizationContextCounts;
 }
 
 export interface GroundedSynthesisOutput {
@@ -67,11 +75,13 @@ const GEMINI_RESPONSE_SCHEMA = {
   properties: {
     summary: {
       type: 'STRING',
-      description: 'Resumen ejecutivo claro en español basado únicamente en la evidencia provista.',
+      description:
+        'Respuesta principal clara, natural y ejecutiva en español que responde directamente la pregunta del usuario apoyándose en la evidencia provista. Puede usar saltos de línea y viñetas breves si mejora la lectura.',
     },
     sourcedClaims: {
       type: 'ARRAY',
-      description: 'Afirmaciones concretas respaldadas directamente por las evidencias provistas.',
+      description:
+        'Opcional (0 a 4 elementos): SOLO hechos concretos adicionales o desgloses clave que aporten detalle verificable sin repetir palabra por palabra el summary. Si el summary ya cubre de forma directa un único registro sencillo, devuelve [].',
       items: {
         type: 'OBJECT',
         properties: {
@@ -86,26 +96,30 @@ const GEMINI_RESPONSE_SCHEMA = {
     },
     inferences: {
       type: 'ARRAY',
-      description: 'Inferencias prudentes claramente separadas de los hechos directos.',
+      description:
+        'Opcional (0 a 2 elementos): SOLO inferencias operativas realmente útiles y fundamentadas (ej. proximidad de una fecha meta, riesgo declarado o dependencia concreta). NUNCA inventes especulaciones genéricas; si no hay una inferencia valiosa, devuelve [].',
       items: { type: 'STRING' },
     },
     missingInformation: {
       type: 'ARRAY',
-      description: 'Información relevante que no se encuentra en las evidencias provistas.',
+      description:
+        'Opcional (0 a 3 elementos): SOLO vacíos concretos y accionables que falten para responder completamente la pregunta del usuario. Si la pregunta quedó respondida con la evidencia disponible, devuelve [].',
       items: { type: 'STRING' },
     },
   },
   required: ['summary', 'sourcedClaims', 'inferences', 'missingInformation'],
 };
 
-const SYSTEM_INSTRUCTION = `Eres UBIKA Assistant, el motor de memoria empresarial de la organización.
-Reglas obligatorias e inquebrantables:
-1. Responde siempre en español claro, ejecutivo, preciso y sobrio.
-2. NUNCA inventes hechos, fechas, responsables, pasos ni documentos que no estén explícitamente presentes en la EVIDENCIA RECUPERADA.
-3. Cada elemento en "sourcedClaims" DEBE apoyarse estrictamente en uno o más IDs reales de la EVIDENCIA RECUPERADA en "citationIds".
-4. Si deduces algo razonable a partir de la evidencia (por ejemplo, prioridad de riesgo o dependencia implícita), colócalo únicamente en "inferences".
-5. Todo dato que falte para responder por completo (fechas ausentes, responsables sin asignar, manuales no cargados o preguntas fuera de la evidencia) DEBE listarse explícitamente en "missingInformation".
-6. Si la EVIDENCIA RECUPERADA está vacía o no responde la pregunta, deja "sourcedClaims" vacío y explica honestamente qué falta documentar.`;
+const SYSTEM_INSTRUCTION = `Eres UBIKA Assistant, el asistente ejecutivo de memoria empresarial de la organización.
+Hablas como un Chief of Staff experto: natural, claro, directo, útil y en español impecable (sin tecnicismos de base de datos ni estados en inglés como "active" o "approved").
+
+Reglas estrictas de calidad y veracidad:
+1. FIDELIDAD TOTAL: Responde únicamente con hechos presentes en la EVIDENCIA RECUPERADA y el CONTEXTO DE LA ORGANIZACIÓN. NUNCA inventes proyectos, fechas, pasos, acuerdos ni responsables que no aparezcan ahí.
+2. RESPUESTA PRINCIPAL ("summary"): Redacta una respuesta natural, directa y bien estructurada que conteste exactamente lo que preguntó el usuario. Usa fechas legibles en español (ej. "13 de diciembre de 2026" en vez de "2026-12-13") y traduce estados al español ("Activo", "En riesgo", "Aprobada", "Vigente"). Si el usuario saluda o pide una visión general, resume de forma útil lo que tiene registrado actualmente la empresa y cómo puedes ayudarle.
+3. CERO REDUNDANCIA ("sourcedClaims"): NO repitas textualmente lo que ya dijiste en "summary" ni pongas relleno obvio (como "No hay pendientes registrados"). Incluye puntos en "sourcedClaims" SOLO cuando haya varios datos, pasos, cifras o acuerdos concretos que valga la pena desglosar con su cita exacta en "citationIds". Si solo hay 1 registro simple ya explicado en el resumen, deja "sourcedClaims" como [].
+4. CERO ESPECULACIONES INÚTILES ("inferences"): NUNCA inventes suposiciones genéricas del tipo "es probable que existan otros proyectos no registrados en UBIKA". Solo incluye una inferencia si aporta valor operativo real basado en los datos (por ejemplo: alertar que un proyecto está en riesgo, que falta definir entregables antes de una fecha cercana o conectar una decisión con un proyecto). Si no hay ninguna inferencia útil, devuelve [].
+5. VACÍOS SOLO SI SON RELEVANTES ("missingInformation"): Señala únicamente información específica que realmente falte para responder la pregunta del usuario (por ejemplo, tareas pendientes sin detallar o ausencia de un manual solicitado). NO pidas "otros proyectos" si la organización simplemente tiene uno registrado. Si la consulta quedó bien respondida, devuelve [].
+6. SIN EVIDENCIA: Si no existe ningún registro relevante para la pregunta, explícalo con naturalidad y cercanía en "summary", deja "sourcedClaims" e "inferences" vacíos, e indica en "missingInformation" exactamente qué documento o módulo conviene cargar en UBIKA (Memory, Projects, Decisions o Processes).`;
 
 class GeminiAIProvider implements AIProviderAdapter {
   private readonly apiKey: string | undefined;
@@ -204,8 +218,13 @@ class GeminiAIProvider implements AIProviderAdapter {
             .join('\n')
         : '(Inicio de conversación)';
 
+    const orgStatsBlock = input.organizationContext
+      ? `Inventario real actual de la organización en UBIKA: ${input.organizationContext.totalIndexedDocuments} documentos indexados, ${input.organizationContext.totalProjects} proyectos, ${input.organizationContext.totalDecisions} decisiones y ${input.organizationContext.totalProcesses} procesos.`
+      : '';
+
     const userPrompt = [
-      `Organización: ${input.organizationName}`,
+      `Organización: ${input.organizationName}${orgStatsBlock ? `\n${orgStatsBlock}` : ''}`,
+      `Fecha actual: ${new Date().toISOString().slice(0, 10)}`,
       `Historial reciente:\n${historyBlock}`,
       `Pregunta actual del usuario:\n${input.query}`,
       `EVIDENCIA RECUPERADA (única fuente permitida para sourcedClaims):\n${evidenceBlock}`,
@@ -230,8 +249,8 @@ class GeminiAIProvider implements AIProviderAdapter {
           },
         ],
         generationConfig: {
-          temperature: 0.15,
-          maxOutputTokens: 1400,
+          temperature: 0.25,
+          maxOutputTokens: 1800,
           responseMimeType: 'application/json',
           responseSchema: GEMINI_RESPONSE_SCHEMA,
         },

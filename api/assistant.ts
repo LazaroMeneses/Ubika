@@ -2,6 +2,7 @@ import {
   getAIProvider,
   type ConversationTurn,
   type EvidencePromptItem,
+  type OrganizationContextCounts,
 } from './_lib/ai-provider.js';
 import {
   applyCorsHeaders,
@@ -17,6 +18,7 @@ interface AssistantRequestBody {
   query?: string;
   evidence?: EvidencePromptItem[];
   conversationHistory?: ConversationTurn[];
+  organizationContext?: OrganizationContextCounts;
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -79,6 +81,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       query,
       evidence,
       conversationHistory,
+      organizationContext: body?.organizationContext,
     });
 
     res.status(200).json(synthesized);

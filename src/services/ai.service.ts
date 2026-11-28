@@ -161,6 +161,12 @@ export const aiService = {
     query: string;
     evidence: AISynthesisEvidenceItem[];
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>;
+    organizationContext?: {
+      totalIndexedDocuments: number;
+      totalProjects: number;
+      totalDecisions: number;
+      totalProcesses: number;
+    };
   }): Promise<AISynthesisResult | null> {
     const token = await getCurrentAccessToken();
     if (!token) return null;

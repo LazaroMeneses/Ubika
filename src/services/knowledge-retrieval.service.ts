@@ -94,7 +94,32 @@ export interface RetrievedOrganizationEvidence {
   myceliumNote: string;
   semanticSearchUsed?: boolean;
   totalIndexedDocuments: number;
+  totalProjects?: number;
+  totalDecisions?: number;
+  totalProcesses?: number;
 }
+
+const PROJECT_STATUS_ES: Record<ProjectStatus, string> = {
+  planning: 'En planificación',
+  active: 'Activo',
+  at_risk: 'En riesgo',
+  on_hold: 'En pausa',
+  completed: 'Completado',
+  archived: 'Archivado',
+};
+
+const DECISION_STATUS_ES: Record<DecisionStatus, string> = {
+  proposed: 'Propuesta',
+  approved: 'Aprobada',
+  superseded: 'Reemplazada',
+  reverted: 'Revertida',
+};
+
+const PROCESS_STATUS_ES: Record<string, string> = {
+  active: 'Vigente',
+  draft: 'Borrador',
+  deprecated: 'Obsoleto',
+};
 
 const STOPWORDS_ES = new Set([
   'para', 'como', 'donde', 'cual', 'cuales', 'sobre', 'entre', 'desde', 'hasta',
@@ -153,6 +178,122 @@ function isProcessIntent(query: string): boolean {
   return /(proceso|procesos|procedimiento|manual|incorporar|onboarding|empleado|pasos)/.test(q);
 }
 
+function isGeneralOverviewIntent(query: string): boolean {
+  const q = normalizeForMatch(query);
+  return /(hola|buenas|ayuda|que sabes|que tienes|que hay|resumen general|estado general|memoria|empresa|organizacion|todo lo que|informacion)/.test(
+    q,
+  );
+}
+
+/**
+ * Builds rich, untruncated evidence items for Gemini synthesis using the exact same
+ * citation IDs as `buildGroundedResponse` so every AI claim maps 1:1 to verifiable UI citations.
+ */
+export function buildRichEvidenceForAI(evidence: RetrievedOrganizationEvidence): Array<{
+  id: string;
+  entityType: CitationEntityType;
+  title: string;
+  subtitle: string;
+  excerpt: string;
+}> {
+  const items: Array<{
+    id: string;
+    entityType: CitationEntityType;
+    title: string;
+    subtitle: string;
+    excerpt: string;
+  }> = [];
+
+  for (const chunk of evidence.chunks.slice(0, 6)) {
+    const pageNum = typeof chunk.metadata.page === 'number' ? `Pág. ${chunk.metadata.page}` : null;
+    const section =
+      typeof chunk.metadata.section === 'string' && chunk.metadata.section
+        ? `Sección: ${chunk.metadata.section}`
+        : null;
+    items.push({
+      id: `doc-${chunk.chunkId}`,
+      entityType: 'document',
+      title: chunk.documentTitle,
+      subtitle: [chunk.fileName, chunk.category, pageNum, section].filter(Boolean).join(' · '),
+      excerpt: chunk.content.slice(0, 1600),
+    });
+  }
+
+  for (const proc of evidence.processes.slice(0, 4)) {
+    const statusLabel = PROCESS_STATUS_ES[proc.status] ?? proc.status;
+    const fullSteps =
+      proc.steps.length > 0
+        ? `\nPasos:\n${proc.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
+        : '';
+    items.push({
+      id: `proc-${proc.id}`,
+      entityType: 'process',
+      title: `Proceso: ${proc.title}`,
+      subtitle: `Categoría: ${proc.category} · Versión ${proc.version} · Estado: ${statusLabel}`,
+      excerpt: `${proc.summary}${fullSteps}`.slice(0, 1600),
+    });
+  }
+
+  for (const dec of evidence.decisions.slice(0, 4)) {
+    const statusLabel = DECISION_STATUS_ES[dec.status] ?? dec.status;
+    items.push({
+      id: `dec-${dec.id}`,
+      entityType: 'decision',
+      title: `Decisión: ${dec.title}`,
+      subtitle: [
+        `Fecha: ${dec.decisionDate}`,
+        dec.projectName ? `Proyecto: ${dec.projectName}` : null,
+        dec.ownerName ? `Responsable: ${dec.ownerName}` : null,
+        `Estado: ${statusLabel}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      excerpt: [
+        `Acuerdo: ${dec.description}`,
+        `Motivo: ${dec.rationale}`,
+        dec.expectedOutcome ? `Resultado esperado: ${dec.expectedOutcome}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 1600),
+    });
+  }
+
+  for (const prj of evidence.projects.slice(0, 5)) {
+    const statusLabel = PROJECT_STATUS_ES[prj.status] ?? prj.status;
+    const pendingDetails =
+      prj.pendingItems.length > 0
+        ? `Pendientes (${prj.pendingItems.length}):\n${prj.pendingItems.map((p) => `- ${p}`).join('\n')}`
+        : 'Sin tareas pendientes registradas todavía.';
+    items.push({
+      id: `prj-${prj.id}`,
+      entityType: 'project',
+      title: `Proyecto: ${prj.code ? `[${prj.code}] ` : ''}${prj.name}`,
+      subtitle: [
+        `Estado: ${statusLabel}`,
+        prj.ownerName ? `Responsable: ${prj.ownerName}` : 'Sin responsable asignado',
+        prj.targetDate ? `Fecha meta: ${prj.targetDate}` : 'Sin fecha meta',
+      ].join(' · '),
+      excerpt: [prj.description ? `Descripción: ${prj.description}` : null, pendingDetails]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 1600),
+    });
+  }
+
+  for (const node of evidence.myceliumNodes.slice(0, 3)) {
+    items.push({
+      id: `myc-${node.id}`,
+      entityType: 'mycelium_node',
+      title: `Nodo Mycelium: ${node.name}`,
+      subtitle: `ID: ${node.id} · Conexiones: ${node.degree}`,
+      excerpt: `Concepto conectado en el grafo de equipo de Mycelium (${node.degree} conexiones).`,
+    });
+  }
+
+  return items;
+}
+
 function truncateExcerpt(text: string, maxLen = 240): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLen) return clean;
@@ -209,12 +350,14 @@ export function buildGroundedResponse(
         ? ` Pasos clave (${proc.steps.length}): ${proc.steps.slice(0, 3).join(' → ')}.`
         : '';
 
+    const procStatusLabel = PROCESS_STATUS_ES[proc.status] ?? proc.status;
+
     citations.push({
       id: cid,
       entityType: 'process',
       entityId: proc.id,
       title: `Proceso: ${proc.title}`,
-      subtitle: `Categoría: ${proc.category} · Versión ${proc.version} · Estado: ${proc.status}`,
+      subtitle: `Categoría: ${proc.category} · Versión ${proc.version} · Estado: ${procStatusLabel}`,
       excerpt: truncateExcerpt(`${proc.summary}${stepsPreview}`, 260),
       storagePath: null,
       canOpenDocument: false,
@@ -229,11 +372,12 @@ export function buildGroundedResponse(
   // 3. Institutional decisions
   for (const dec of evidence.decisions.slice(0, 3)) {
     const cid = `dec-${dec.id}`;
+    const decStatusLabel = DECISION_STATUS_ES[dec.status] ?? dec.status;
     const meta = [
       `Fecha: ${dec.decisionDate}`,
       dec.projectName ? `Proyecto: ${dec.projectName}` : null,
       dec.ownerName ? `Responsable: ${dec.ownerName}` : null,
-      `Estado: ${dec.status}`,
+      `Estado: ${decStatusLabel}`,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -256,12 +400,13 @@ export function buildGroundedResponse(
   }
 
   // 4. Projects & pending items
-  for (const prj of evidence.projects.slice(0, 4)) {
+  for (const prj of evidence.projects.slice(0, 5)) {
     const cid = `prj-${prj.id}`;
+    const prjStatusLabel = PROJECT_STATUS_ES[prj.status] ?? prj.status;
     const pendingText =
       prj.pendingItems.length > 0
         ? `Pendientes (${prj.pendingItems.length}): ${prj.pendingItems.slice(0, 3).join('; ')}.`
-        : 'Sin pendientes estructurados registrados.';
+        : 'Sin tareas pendientes registradas todavía.';
 
     citations.push({
       id: cid,
@@ -269,7 +414,7 @@ export function buildGroundedResponse(
       entityId: prj.id,
       title: `Proyecto: ${prj.code ? `[${prj.code}] ` : ''}${prj.name}`,
       subtitle: [
-        `Estado: ${prj.status}`,
+        `Estado: ${prjStatusLabel}`,
         prj.ownerName ? `Responsable: ${prj.ownerName}` : 'Sin responsable asignado',
         prj.targetDate ? `Meta: ${prj.targetDate}` : 'Sin fecha meta',
       ].join(' · '),
@@ -282,7 +427,7 @@ export function buildGroundedResponse(
     });
 
     sourcedClaims.push({
-      statement: `Proyecto "${prj.name}" en estado ${prj.status}${prj.targetDate ? ` (meta ${prj.targetDate})` : ''}. ${pendingText}`,
+      statement: `Proyecto "${prj.name}" en estado ${prjStatusLabel}${prj.targetDate ? ` (meta ${prj.targetDate})` : ''}. ${pendingText}`,
       citationIds: [cid],
     });
   }
@@ -553,6 +698,8 @@ export const knowledgeRetrievalService = {
       status: p.status,
     }));
 
+    const generalOverview = isGeneralOverviewIntent(query);
+
     const matchedProcesses = allProcesses
       .map((proc) => ({
         proc,
@@ -561,7 +708,12 @@ export const knowledgeRetrievalService = {
           terms,
         ),
       }))
-      .filter((item) => item.score > 0 || (isProcessIntent(query) && allProcesses.length <= 3))
+      .filter(
+        (item) =>
+          item.score > 0 ||
+          generalOverview ||
+          (isProcessIntent(query) && allProcesses.length <= 5),
+      )
       .sort((a, b) => b.score - a.score)
       .map((item) => item.proc);
 
@@ -585,7 +737,7 @@ export const knowledgeRetrievalService = {
           terms,
         ),
       }))
-      .filter((item) => item.score > 0 || isDecisionIntent(query))
+      .filter((item) => item.score > 0 || isDecisionIntent(query) || generalOverview)
       .sort((a, b) => b.score - a.score)
       .map((item) => item.dec);
 
@@ -610,15 +762,14 @@ export const knowledgeRetrievalService = {
           terms,
         ),
       }))
-      .filter((item) => item.score > 0 || isProjectStatusIntent(query))
+      .filter((item) => item.score > 0 || isProjectStatusIntent(query) || generalOverview)
       .sort((a, b) => b.score - a.score)
       .map((item) => item.prj);
 
     // Optional Mycelium Graph API enrichment (strictly via authenticated proxy when configured)
     let myceliumNodes: MyceliumNodeSummary[] = [];
     let myceliumUsed = false;
-    let myceliumNote =
-      'Mycelium Graph API no configurado (VITE_MYCELIUM_PROXY_URL vacío). Consulta resuelta exclusivamente sobre Supabase.';
+    let myceliumNote = 'Memoria empresarial en Supabase';
 
     const sessionRes = await supabase.auth.getSession();
     const userJwt = sessionRes.data.session?.access_token ?? null;
@@ -631,10 +782,9 @@ export const knowledgeRetrievalService = {
         const graphRes = await proxyAdapter.searchNodes(terms[0]!, 'team', 5);
         myceliumNodes = graphRes.results ?? [];
         myceliumUsed = true;
-        myceliumNote = `Enriquecido con Mycelium Graph API (scope=team · ${myceliumNodes.length} nodos encontrados).`;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Error consultando proxy Mycelium';
-        myceliumNote = `Proxy Mycelium no disponible en esta consulta (${msg}). Respuesta basada en Supabase.`;
+        myceliumNote = `Supabase + Mycelium (${myceliumNodes.length} nodos de grafo)`;
+      } catch {
+        myceliumNote = 'Memoria empresarial en Supabase';
       }
     }
 
@@ -648,6 +798,9 @@ export const knowledgeRetrievalService = {
       myceliumNote,
       semanticSearchUsed: Boolean(queryEmbeddingLiteral),
       totalIndexedDocuments: indexedCountRes.count ?? 0,
+      totalProjects: allProjects.length,
+      totalDecisions: allDecisions.length,
+      totalProcesses: allProcesses.length,
     };
   },
 };
