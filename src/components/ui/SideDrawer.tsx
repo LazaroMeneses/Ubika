@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type FormEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -9,6 +9,7 @@ export interface SideDrawerProps {
   description?: string;
   badge?: ReactNode;
   footer?: ReactNode;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   closeLabel?: string;
   size?: 'md' | 'lg';
   children: ReactNode;
@@ -26,6 +27,7 @@ export function SideDrawer({
   description,
   badge,
   footer,
+  onSubmit,
   closeLabel = 'Cerrar panel',
   size = 'md',
   children,
@@ -51,6 +53,20 @@ export function SideDrawer({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const bodyAndFooter = (
+    <>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+        {children}
+      </div>
+
+      {footer && (
+        <footer className="safe-pb shrink-0 border-t border-border-subtle bg-cloud/95 px-4 py-3 sm:px-6 sm:py-3.5">
+          {footer}
+        </footer>
+      )}
+    </>
+  );
 
   return (
     <div
@@ -95,16 +111,12 @@ export function SideDrawer({
           </button>
         </header>
 
-        {/* Independently Scrollable Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-          {children}
-        </div>
-
-        {/* Optional Sticky Footer */}
-        {footer && (
-          <footer className="safe-pb shrink-0 border-t border-border-subtle bg-cloud/95 px-4 py-3 sm:px-6 sm:py-3.5">
-            {footer}
-          </footer>
+        {onSubmit ? (
+          <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+            {bodyAndFooter}
+          </form>
+        ) : (
+          bodyAndFooter
         )}
       </aside>
     </div>

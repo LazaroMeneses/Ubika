@@ -218,6 +218,7 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
         <SideDrawer
           open={isSourceDrawerOpen}
           onClose={() => setIsSourceDrawerOpen(false)}
+          onSubmit={handleCreateSource}
           title="Registrar fuente en el catálogo"
           description="Documenta una fuente interna o externa para clasificar documentos. Las fuentes externas sin sincronización activa quedan marcadas como Pendiente de conexión."
           badge={<Badge variant="info">Catálogo de fuentes</Badge>}
@@ -235,7 +236,6 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
               </Button>
               <Button
                 type="submit"
-                form="connected-source-drawer-form"
                 size="sm"
                 className="h-10 w-full sm:h-9 sm:w-auto"
                 isLoading={createSourceMutation.isPending}
@@ -245,12 +245,7 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
             </div>
           }
         >
-          <form
-            id="connected-source-drawer-form"
-            onSubmit={handleCreateSource}
-            className="space-y-4"
-            noValidate
-          >
+          <div className="space-y-4">
             {drawerError && <Alert variant="danger">{drawerError}</Alert>}
 
             <Input
@@ -277,7 +272,7 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
               onChange={(e) => setDescription(e.target.value)}
               disabled={createSourceMutation.isPending}
             />
-          </form>
+          </div>
         </SideDrawer>
       )}
     </div>

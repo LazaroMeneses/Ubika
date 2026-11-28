@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   userService,
   type CreateInvitationInput,
+  type UpdateEmployeeProfileByOwnerInput,
   type UpdateOrganizationInput,
   type UpdateProfileInput,
 } from '@/services/user.service';
@@ -39,14 +40,40 @@ export function useUpdateProfileMutation() {
       userId,
       input,
       activeOrganizationId,
+      callerRole,
+      activeMembershipId,
     }: {
       userId: string;
       input: UpdateProfileInput;
       activeOrganizationId?: string | null;
-    }) => userService.updateMyProfile(userId, input, activeOrganizationId),
+      callerRole?: OrganizationRole | null;
+      activeMembershipId?: string | null;
+    }) =>
+      userService.updateMyProfile(
+        userId,
+        input,
+        activeOrganizationId,
+        callerRole,
+        activeMembershipId,
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['organization', 'members'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useUpdateEmployeeProfileMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateEmployeeProfileByOwnerInput) =>
+      userService.updateEmployeeProfileByOwner(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['organization', 'members'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      void queryClient.invalidateQueries({ queryKey: ['decisions'] });
+      void queryClient.invalidateQueries({ queryKey: ['processes'] });
     },
   });
 }

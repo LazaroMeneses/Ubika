@@ -1,7 +1,9 @@
 import type { Session, User } from '@supabase/supabase-js';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiRequest, ApiResponse } from '../api/_lib/http';
+import memberProfileHandler from '../api/member-profile';
 import { AppProviders } from '@/app/providers';
 import { AppRoutes } from '@/app/router';
 import type { AuthContextValue } from '@/features/authentication/auth-context';
@@ -14,6 +16,7 @@ import {
 import { userService } from '@/services/user.service';
 import type { OrganizationRole } from '@/types/domain';
 import {
+  canEditEmployeeProfiles,
   canManageMembers,
   canManageOrganization,
   canWriteWorkspaceContent,
@@ -24,6 +27,7 @@ vi.mock('@/services/user.service', () => ({
     listOrganizationMembers: vi.fn(),
     listOrganizationInvitations: vi.fn(),
     updateMyProfile: vi.fn(),
+    updateEmployeeProfileByOwner: vi.fn(),
     updateOrganizationDetails: vi.fn(),
     updateMemberRole: vi.fn(),
     removeOrganizationMember: vi.fn(),
@@ -134,6 +138,11 @@ describe('Stage 6 — RBAC, Schemas, Activity Labels & Settings UI', () => {
     expect(canManageMembers('admin')).toBe(true);
     expect(canManageMembers('member')).toBe(false);
 
+    expect(canEditEmployeeProfiles('owner')).toBe(true);
+    expect(canEditEmployeeProfiles('admin')).toBe(false);
+    expect(canEditEmployeeProfiles('member')).toBe(false);
+    expect(canEditEmployeeProfiles('viewer')).toBe(false);
+
     expect(canWriteWorkspaceContent('member')).toBe(true);
     expect(canWriteWorkspaceContent('viewer')).toBe(false);
   });
@@ -167,8 +176,10 @@ describe('Stage 6 — RBAC, Schemas, Activity Labels & Settings UI', () => {
     );
   });
 
-  it('allows owner to see invitation form and role controls in Settings -> Usuarios y roles', async () => {
-    render(
+  it('allows ONLY owner to edit employee profiles and roles via SideDrawer in Usuarios y roles', async () => {
+    vi.mocked(userService.updateEmployeeProfileByOwner).mockResolvedValue(undefined);
+
+    const { unmount } = render(
       <AppProviders authOverride={buildAuth('owner')}>
         <MemoryRouter initialEntries={['/settings']}>
           <AppRoutes />
@@ -176,11 +187,56 @@ describe('Stage 6 — RBAC, Schemas, Activity Labels & Settings UI', () => {
       </AppProviders>,
     );
 
+    // Owner CAN edit their own profile in Settings -> Perfil
+    expect(screen.getByRole('button', { name: /Guardar cambios de perfil/i })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('tab', { name: /Usuarios y roles/i }));
 
     expect(await screen.findByText(/Sofía Ruiz/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Invitar miembros/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Cambiar rol de Sofía Ruiz/i)).toBeInTheDocument();
+
+    // Owner opens SideDrawer to edit employee department & jobTitle
+    fireEvent.click(screen.getByRole('button', { name: /Editar perfil de Sofía Ruiz/i }));
+    expect(
+      await screen.findByRole('dialog', { name: /Editar perfil del colaborador/i }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Cargo \/ puesto oficial/i), {
+      target: { value: 'Coordinadora de RRHH' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar perfil/i }));
+
+    await waitFor(() => {
+      expect(userService.updateEmployeeProfileByOwner).toHaveBeenCalledWith(
+        expect.objectContaining({
+          organizationId: 'org-1',
+          membershipId: 'mem-2',
+          fullName: 'Sofía Ruiz',
+          jobTitle: 'Coordinadora de RRHH',
+        }),
+      );
+    });
+
+    unmount();
+
+    // Non-owner (e.g. member or admin) CANNOT edit profile in Settings -> Perfil OR edit employee profiles
+    render(
+      <AppProviders authOverride={buildAuth('admin')}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+
+    expect(screen.getByText(/Perfil administrado por la empresa/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Guardar cambios de perfil/i })).toBeNull();
+    expect(screen.getByLabelText(/Nombre completo/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Departamento/i)).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Usuarios y roles/i }));
+    expect(await screen.findByText(/Sofía Ruiz/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Editar perfil de Sofía Ruiz/i })).toBeNull();
+    expect(screen.queryByLabelText(/Cambiar rol de Sofía Ruiz/i)).toBeNull();
   });
 
   it('keeps viewer in read-only mode in Settings -> Organización and hides invitation tools', async () => {
@@ -199,5 +255,30 @@ describe('Stage 6 — RBAC, Schemas, Activity Labels & Settings UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Usuarios y roles/i }));
     expect(await screen.findByText(/Sofía Ruiz/i)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Invitar miembros/i })).toBeNull();
+  });
+
+  it('rejects unauthenticated or wrong-method requests on /api/member-profile', async () => {
+    let status = 200;
+    const res: ApiResponse = {
+      status(code) {
+        status = code;
+        return res;
+      },
+      setHeader() {
+        // noop
+      },
+      json() {
+        // noop
+      },
+      end() {
+        // noop
+      },
+    };
+
+    await memberProfileHandler({ method: 'GET', headers: {} } as ApiRequest, res);
+    expect(status).toBe(405);
+
+    await memberProfileHandler({ method: 'POST', headers: {} } as ApiRequest, res);
+    expect(status).toBe(401);
   });
 });

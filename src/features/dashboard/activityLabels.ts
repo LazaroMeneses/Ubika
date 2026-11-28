@@ -4,6 +4,7 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   'profile.updated': 'actualizó su perfil personal',
   'member.joined': 'se unió a la organización',
   'member.role_updated': 'actualizó el rol de un miembro',
+  'member.profile_updated': 'actualizó el perfil laboral de un colaborador',
   'member.removed': 'removió a un miembro del equipo',
   'invitation.created': 'generó una invitación para un nuevo miembro',
   'invitation.revoked': 'revocó una invitación pendiente',

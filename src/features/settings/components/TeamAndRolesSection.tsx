@@ -1,46 +1,59 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, MailPlus, Shield, Trash2, UserMinus } from 'lucide-react';
+import { Check, Copy, MailPlus, Pencil, Shield, Trash2, UserMinus } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Select, type SelectOption } from '@/components/ui/Select';
+import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
+import { DEPARTMENT_OPTIONS } from '@/features/onboarding/constants';
 import {
   useCreateInvitationMutation,
   useOrganizationInvitations,
   useOrganizationMembers,
   useRemoveMemberMutation,
   useRevokeInvitationMutation,
+  useUpdateEmployeeProfileMutation,
   useUpdateMemberRoleMutation,
 } from '@/features/settings/hooks';
-import { inviteMemberSchema } from '@/features/settings/schemas';
+import { inviteMemberSchema, profileSettingsSchema } from '@/features/settings/schemas';
+import type { OrganizationMemberDetail } from '@/services/user.service';
 import type { OrganizationRole } from '@/types/domain';
 import { toAppError } from '@/utils/errors';
 import {
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   ROLE_PERMISSION_MATRIX,
+  canEditEmployeeProfiles,
   canManageMembers,
   formatShortDate,
 } from '@/utils/format';
 
 const INVITE_ROLE_OPTIONS: readonly SelectOption[] = [
   { value: 'member', label: 'Miembro — crea y consulta conocimiento' },
-  { value: 'admin', label: 'Admin — administra organización y usuarios' },
+  { value: 'admin', label: 'Admin — administra organización e invitaciones' },
   { value: 'viewer', label: 'Lector — solo lectura y asistente' },
 ];
 
+const OWNER_ROLE_OPTIONS: SelectOption[] = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'member', label: 'Miembro' },
+  { value: 'viewer', label: 'Lector' },
+];
+
 export function TeamAndRolesSection() {
-  const { user, activeOrganization, activeRole } = useAuth();
+  const { user, activeOrganization, activeRole, refreshWorkspaceContext } = useAuth();
   const isManager = canManageMembers(activeRole);
-  const isOwner = activeRole === 'owner';
+  const isOwner = canEditEmployeeProfiles(activeRole);
 
   const membersQuery = useOrganizationMembers(activeOrganization?.id);
   const invitationsQuery = useOrganizationInvitations(activeOrganization?.id, isManager);
 
   const updateRoleMutation = useUpdateMemberRoleMutation();
+  const updateEmployeeProfileMutation = useUpdateEmployeeProfileMutation();
   const removeMemberMutation = useRemoveMemberMutation();
   const createInvitationMutation = useCreateInvitationMutation();
   const revokeInvitationMutation = useRevokeInvitationMutation();
@@ -54,12 +67,72 @@ export function TeamAndRolesSection() {
   } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
+  // Owner-only Employee Profile SideDrawer state
+  const [editingMember, setEditingMember] = useState<OrganizationMemberDetail | null>(null);
+  const [editFullName, setEditFullName] = useState('');
+  const [editJobTitle, setEditJobTitle] = useState('');
+  const [editDepartment, setEditDepartment] = useState('Operaciones');
+  const [editRole, setEditRole] = useState<OrganizationRole>('member');
+  const [editError, setEditError] = useState<string | null>(null);
+
   if (!activeOrganization || !user) {
     return null;
   }
 
+  function openEditMemberDrawer(member: OrganizationMemberDetail) {
+    if (!isOwner) return;
+    setEditingMember(member);
+    setEditFullName(member.fullName === 'Miembro' ? '' : member.fullName);
+    setEditJobTitle(member.jobTitle ?? '');
+    setEditDepartment(member.department ?? 'Operaciones');
+    setEditRole(member.role);
+    setEditError(null);
+  }
+
+  async function handleSaveEmployeeProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeOrganization || !user || !isOwner || !editingMember) return;
+    setEditError(null);
+    setActionFeedback(null);
+
+    const parsed = profileSettingsSchema.safeParse({
+      fullName: editFullName,
+      jobTitle: editJobTitle,
+      department: editDepartment,
+    });
+
+    if (!parsed.success) {
+      setEditError(parsed.error.issues[0]?.message ?? 'Verifica los datos del colaborador.');
+      return;
+    }
+
+    try {
+      await updateEmployeeProfileMutation.mutateAsync({
+        organizationId: activeOrganization.id,
+        membershipId: editingMember.membershipId,
+        fullName: parsed.data.fullName,
+        jobTitle: parsed.data.jobTitle,
+        department: parsed.data.department,
+        role: editRole,
+      });
+
+      if (editingMember.userId === user.id) {
+        await refreshWorkspaceContext();
+      }
+
+      const updatedName = parsed.data.fullName;
+      setEditingMember(null);
+      setActionFeedback({
+        type: 'success',
+        message: `Perfil laboral de ${updatedName} actualizado correctamente.`,
+      });
+    } catch (error) {
+      setEditError(toAppError(error).message);
+    }
+  }
+
   async function handleRoleChange(membershipId: string, nextRole: OrganizationRole) {
-    if (!activeOrganization || !user) return;
+    if (!activeOrganization || !user || !isOwner) return;
     setActionFeedback(null);
     try {
       await updateRoleMutation.mutateAsync({
@@ -75,7 +148,7 @@ export function TeamAndRolesSection() {
   }
 
   async function handleRemoveMember(membershipId: string, memberName: string) {
-    if (!activeOrganization || !user) return;
+    if (!activeOrganization || !user || !isOwner) return;
     const confirmed = window.confirm(
       `¿Confirmas remover a ${memberName} de ${activeOrganization.name}? Perderá acceso inmediato a toda la memoria de esta organización.`,
     );
@@ -147,18 +220,7 @@ export function TeamAndRolesSection() {
     }
   }
 
-  const editableRolesForActor: SelectOption[] = isOwner
-    ? [
-        { value: 'owner', label: 'Owner' },
-        { value: 'admin', label: 'Admin' },
-        { value: 'member', label: 'Miembro' },
-        { value: 'viewer', label: 'Lector' },
-      ]
-    : [
-        { value: 'admin', label: 'Admin' },
-        { value: 'member', label: 'Miembro' },
-        { value: 'viewer', label: 'Lector' },
-      ];
+  const totalOwnersCount = (membersQuery.data ?? []).filter((m) => m.role === 'owner').length;
 
   return (
     <div className="space-y-6">
@@ -171,7 +233,9 @@ export function TeamAndRolesSection() {
             <div>
               <CardTitle>Miembros de {activeOrganization.name}</CardTitle>
               <CardDescription>
-                Usuarios con acceso autenticado a la memoria de esta organización.
+                {isOwner
+                  ? 'Como Owner, eres el único autorizado para asignar o corregir el perfil laboral, departamento y rol de cada colaborador.'
+                  : 'Directorio oficial de usuarios con acceso autenticado. Solo el Owner puede editar perfiles, departamentos o roles.'}
               </CardDescription>
             </div>
             <Badge variant="neutral" className="font-mono">
@@ -193,8 +257,7 @@ export function TeamAndRolesSection() {
             <div className="divide-y divide-border-subtle">
               {(membersQuery.data ?? []).map((member) => {
                 const isSelf = member.userId === user.id;
-                const canModifyTarget =
-                  isManager && !isSelf && (isOwner || member.role !== 'owner');
+                const canChangeRoleOrRemove = isOwner && !isSelf;
 
                 return (
                   <div
@@ -216,8 +279,20 @@ export function TeamAndRolesSection() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {canModifyTarget ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isOwner && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-label={`Editar perfil de ${member.fullName}`}
+                          onClick={() => openEditMemberDrawer(member)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar perfil
+                        </Button>
+                      )}
+
+                      {canChangeRoleOrRemove ? (
                         <>
                           <select
                             aria-label={`Cambiar rol de ${member.fullName}`}
@@ -231,7 +306,7 @@ export function TeamAndRolesSection() {
                             }
                             className="h-9 flex-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none sm:h-8 sm:flex-none"
                           >
-                            {editableRolesForActor.map((opt) => (
+                            {OWNER_ROLE_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
                                 {opt.label}
                               </option>
@@ -262,6 +337,98 @@ export function TeamAndRolesSection() {
           )}
         </CardContent>
       </Card>
+
+      {/* Owner-Only Employee Profile Edit SideDrawer */}
+      {isOwner && (
+        <SideDrawer
+          open={Boolean(editingMember)}
+          onClose={() => setEditingMember(null)}
+          onSubmit={handleSaveEmployeeProfile}
+          title="Editar perfil del colaborador"
+          description="Define el nombre oficial, cargo, departamento y nivel de acceso dentro de la organización."
+          badge={<Badge variant="verified">Exclusivo Owner</Badge>}
+          closeLabel="Cerrar edición de perfil de colaborador"
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                onClick={() => setEditingMember(null)}
+                disabled={updateEmployeeProfileMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10 w-full sm:h-9 sm:w-auto"
+                isLoading={updateEmployeeProfileMutation.isPending}
+              >
+                Guardar perfil
+              </Button>
+            </div>
+          }
+        >
+          {editingMember && (
+            <div className="space-y-4">
+              {editError && <Alert variant="danger">{editError}</Alert>}
+
+              <Input
+                label="Correo corporativo"
+                name="memberEmail"
+                value={editingMember.email}
+                disabled
+                helperText="Correo autenticado del colaborador."
+              />
+
+              <Input
+                label="Nombre completo"
+                name="memberFullName"
+                value={editFullName}
+                onChange={(e) => setEditFullName(e.target.value)}
+                placeholder="Ej. Sofía Ruiz"
+                disabled={updateEmployeeProfileMutation.isPending}
+              />
+
+              <Input
+                label="Cargo / puesto oficial"
+                name="memberJobTitle"
+                value={editJobTitle}
+                onChange={(e) => setEditJobTitle(e.target.value)}
+                placeholder="Ej. Especialista de RRHH"
+                disabled={updateEmployeeProfileMutation.isPending}
+              />
+
+              <Select
+                label="Departamento asignado"
+                name="memberDepartment"
+                value={editDepartment}
+                onChange={(e) => setEditDepartment(e.target.value)}
+                options={DEPARTMENT_OPTIONS}
+                disabled={updateEmployeeProfileMutation.isPending}
+              />
+
+              <Select
+                label="Rol de permisos en UBIKA"
+                name="memberRole"
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value as OrganizationRole)}
+                options={OWNER_ROLE_OPTIONS}
+                disabled={
+                  updateEmployeeProfileMutation.isPending ||
+                  (editingMember.role === 'owner' && totalOwnersCount <= 1)
+                }
+                helperText={
+                  editingMember.role === 'owner' && totalOwnersCount <= 1
+                    ? 'Eres el único Owner actual; promueve otro Owner antes de cambiar este rol.'
+                    : undefined
+                }
+              />
+            </div>
+          )}
+        </SideDrawer>
+      )}
 
       {/* Invitations (Owner/Admin only) */}
       {isManager && (
@@ -407,7 +574,7 @@ export function TeamAndRolesSection() {
           </div>
           <CardDescription>
             Estos permisos se validan tanto en la interfaz como en las políticas Row Level Security
-            de Supabase.
+            de Supabase y endpoints de servidor.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -448,7 +615,7 @@ export function TeamAndRolesSection() {
                   <tr key={row.capability}>
                     <td className="px-3.5 py-2.5 text-navy">{row.capability}</td>
                     {([row.owner, row.admin, row.member, row.viewer] as const).map((allowed, idx) => (
-                      <td key={idx} className="px-3 py-2.5 text-center font-mono">
+                      <td key={idx} className="px-3.5 py-2.5 text-center font-mono">
                         {allowed ? (
                           <span className="text-mint-dark">✓</span>
                         ) : (

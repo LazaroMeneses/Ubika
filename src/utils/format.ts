@@ -8,11 +8,16 @@ export const ROLE_LABELS: Record<OrganizationRole, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<OrganizationRole, string> = {
-  owner: 'Control total de la organización, miembros, roles, fuentes y eliminación.',
-  admin: 'Administra organización, invita/gestiona miembros (excepto Owner) y modera contenido.',
+  owner:
+    'Control total de la organización, perfiles/departamentos de empleados, roles, fuentes y eliminación.',
+  admin: 'Administra datos de la organización, invita miembros y modera documentos y fuentes.',
   member: 'Sube documentos, consulta el asistente y gestiona proyectos, decisiones y procesos.',
   viewer: 'Acceso de solo lectura a la memoria empresarial y consultas al asistente.',
 };
+
+export function canEditEmployeeProfiles(role: OrganizationRole | null): boolean {
+  return role === 'owner';
+}
 
 export function canManageOrganization(role: OrganizationRole | null): boolean {
   return role === 'owner' || role === 'admin';
@@ -64,14 +69,14 @@ export const ROLE_PERMISSION_MATRIX: readonly RolePermissionRow[] = [
     viewer: false,
   },
   {
-    capability: 'Editar datos de la organización, invitar usuarios y gestionar roles',
+    capability: 'Editar datos de la organización e invitar nuevos miembros',
     owner: true,
     admin: true,
     member: false,
     viewer: false,
   },
   {
-    capability: 'Asignar rol Owner o eliminar la organización',
+    capability: 'Modificar perfil laboral, cargo, departamento y rol de los empleados',
     owner: true,
     admin: false,
     member: false,

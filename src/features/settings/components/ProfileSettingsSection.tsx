@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Lock } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -11,12 +12,24 @@ import { profileSettingsSchema } from '@/features/settings/schemas';
 import { toAppError } from '@/utils/errors';
 
 export function ProfileSettingsSection() {
-  const { user, profile, activeOrganization, refreshWorkspaceContext } = useAuth();
+  const {
+    user,
+    profile,
+    activeOrganization,
+    activeMembership,
+    activeRole,
+    refreshWorkspaceContext,
+  } = useAuth();
   const updateProfile = useUpdateProfileMutation();
+
+  // Only the Organization Owner can edit profile / job title / department
+  const canEditOwnProfile = !activeOrganization || activeRole === 'owner';
 
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [jobTitle, setJobTitle] = useState(profile?.jobTitle ?? '');
-  const [department, setDepartment] = useState(profile?.department ?? 'Operaciones');
+  const [department, setDepartment] = useState(
+    activeMembership?.department ?? profile?.department ?? 'Operaciones',
+  );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ type: 'success' | 'danger'; message: string } | null>(
     null,
@@ -24,7 +37,7 @@ export function ProfileSettingsSection() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user) return;
+    if (!user || !canEditOwnProfile) return;
     setFeedback(null);
     setFieldErrors({});
 
@@ -43,9 +56,11 @@ export function ProfileSettingsSection() {
         userId: user.id,
         input: parsed.data,
         activeOrganizationId: activeOrganization?.id,
+        callerRole: activeRole,
+        activeMembershipId: activeMembership?.membershipId,
       });
       await refreshWorkspaceContext();
-      setFeedback({ type: 'success', message: 'Tu perfil personal fue actualizado.' });
+      setFeedback({ type: 'success', message: 'Tu perfil fue actualizado correctamente.' });
     } catch (error) {
       setFeedback({ type: 'danger', message: toAppError(error).message });
     }
@@ -54,14 +69,26 @@ export function ProfileSettingsSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Perfil personal</CardTitle>
+        <CardTitle>Perfil laboral</CardTitle>
         <CardDescription>
-          Información visible para los integrantes de tu organización en proyectos, decisiones y
-          bitácora de actividad.
+          Información oficial visible para los integrantes de{' '}
+          <strong>{activeOrganization?.name ?? 'tu organización'}</strong> en proyectos, decisiones,
+          procesos y bitácora de actividad.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="max-w-xl space-y-4" noValidate>
+          {!canEditOwnProfile && (
+            <Alert variant="info">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-navy">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                Perfil administrado por la empresa:
+              </span>{' '}
+              solo el <strong>Owner</strong> de la organización puede modificar el nombre, cargo o
+              departamento de los empleados desde <em>Usuarios y roles</em>.
+            </Alert>
+          )}
+
           {feedback && <Alert variant={feedback.type}>{feedback.message}</Alert>}
 
           <Input
@@ -78,18 +105,18 @@ export function ProfileSettingsSection() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             error={fieldErrors.fullName}
-            disabled={updateProfile.isPending}
+            disabled={!canEditOwnProfile || updateProfile.isPending}
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Cargo / rol"
+              label="Cargo / puesto"
               name="jobTitle"
               placeholder="Ej. Head of Operations"
               value={jobTitle}
               onChange={(e) => setJobTitle(e.target.value)}
               error={fieldErrors.jobTitle}
-              disabled={updateProfile.isPending}
+              disabled={!canEditOwnProfile || updateProfile.isPending}
             />
 
             <Select
@@ -99,15 +126,17 @@ export function ProfileSettingsSection() {
               onChange={(e) => setDepartment(e.target.value)}
               options={DEPARTMENT_OPTIONS}
               error={fieldErrors.department}
-              disabled={updateProfile.isPending}
+              disabled={!canEditOwnProfile || updateProfile.isPending}
             />
           </div>
 
-          <div className="pt-2">
-            <Button type="submit" isLoading={updateProfile.isPending}>
-              Guardar cambios de perfil
-            </Button>
-          </div>
+          {canEditOwnProfile && (
+            <div className="pt-2">
+              <Button type="submit" isLoading={updateProfile.isPending}>
+                Guardar cambios de perfil
+              </Button>
+            </div>
+          )}
         </form>
       </CardContent>
     </Card>

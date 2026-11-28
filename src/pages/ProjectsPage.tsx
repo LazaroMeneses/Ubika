@@ -280,6 +280,7 @@ export function ProjectsPage() {
         <SideDrawer
           open={isFormOpen}
           onClose={() => setIsFormOpen(false)}
+          onSubmit={handleSubmit}
           title={editingId ? 'Editar proyecto' : 'Registrar nuevo proyecto'}
           description="Define responsable, estado, fechas, pendientes operativos y documentos vinculados."
           badge={<Badge variant="info">Projects</Badge>}
@@ -297,7 +298,6 @@ export function ProjectsPage() {
               </Button>
               <Button
                 type="submit"
-                form="project-drawer-form"
                 size="sm"
                 className="h-10 w-full sm:h-9 sm:w-auto"
                 isLoading={isSaving}
@@ -307,7 +307,7 @@ export function ProjectsPage() {
             </div>
           }
         >
-          <form id="project-drawer-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <div className="space-y-4">
             {formError && <Alert variant="danger">{formError}</Alert>}
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -416,7 +416,7 @@ export function ProjectsPage() {
               onChange={setDocumentIds}
               disabled={isSaving}
             />
-          </form>
+          </div>
         </SideDrawer>
       )}
 

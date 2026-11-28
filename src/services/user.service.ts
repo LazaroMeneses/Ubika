@@ -1,6 +1,7 @@
 import { getSupabaseClient } from '@/integrations/supabase/client';
 import type { OrganizationRole } from '@/types/domain';
 import { AppError } from '@/utils/errors';
+import { resolveApiBaseUrl } from './ai.service';
 
 export interface OrganizationMemberDetail {
   membershipId: string;
@@ -29,6 +30,15 @@ export interface UpdateProfileInput {
   fullName: string;
   jobTitle?: string;
   department?: string;
+}
+
+export interface UpdateEmployeeProfileByOwnerInput {
+  organizationId: string;
+  membershipId: string;
+  fullName: string;
+  jobTitle?: string;
+  department?: string;
+  role?: OrganizationRole;
 }
 
 export interface UpdateOrganizationInput {
@@ -67,7 +77,28 @@ export const userService = {
     userId: string,
     input: UpdateProfileInput,
     activeOrganizationId?: string | null,
+    callerRole?: OrganizationRole | null,
+    activeMembershipId?: string | null,
   ): Promise<void> {
+    if (activeOrganizationId && callerRole && callerRole !== 'owner') {
+      throw new AppError(
+        'FORBIDDEN',
+        'Solo el Owner de la organización puede modificar perfiles, cargos y departamentos.',
+      );
+    }
+
+    if (activeOrganizationId && callerRole === 'owner' && activeMembershipId) {
+      await this.updateEmployeeProfileByOwner({
+        organizationId: activeOrganizationId,
+        membershipId: activeMembershipId,
+        fullName: input.fullName,
+        jobTitle: input.jobTitle,
+        department: input.department,
+        role: 'owner',
+      });
+      return;
+    }
+
     const supabase = getSupabaseClient();
     const { error } = await supabase
       .from('profiles')
@@ -92,6 +123,52 @@ export const userService = {
         metadata: { full_name: input.fullName.trim() },
       });
     }
+  },
+
+  async updateEmployeeProfileByOwner(input: UpdateEmployeeProfileByOwnerInput): Promise<void> {
+    const supabase = getSupabaseClient();
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+
+    if (!accessToken) {
+      throw new AppError('UNAUTHORIZED', 'Tu sesión ha expirado. Inicia sesión nuevamente.');
+    }
+
+    const base = resolveApiBaseUrl();
+    const res = await fetch(`${base}/api/member-profile`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        organizationId: input.organizationId,
+        membershipId: input.membershipId,
+        fullName: input.fullName.trim(),
+        jobTitle: input.jobTitle?.trim() || null,
+        department: input.department?.trim() || null,
+        role: input.role,
+      }),
+    });
+
+    if (res.ok) {
+      return;
+    }
+
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+
+    if (res.status === 403) {
+      throw new AppError(
+        'FORBIDDEN',
+        body.error ||
+          'Solo el Owner de la organización puede modificar el perfil, departamento o rol de los empleados.',
+      );
+    }
+
+    throw new AppError(
+      'UNEXPECTED_ERROR',
+      body.error || 'No fue posible actualizar el perfil del empleado.',
+    );
   },
 
   async updateOrganizationDetails(

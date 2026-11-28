@@ -174,8 +174,6 @@ export function OnboardingPage() {
     const parsed = joinOrganizationSchema.safeParse({
       inviteCode,
       fullName,
-      department,
-      jobTitle,
     });
 
     if (!parsed.success) {
@@ -608,36 +606,15 @@ export function OnboardingPage() {
                   disabled={isSubmitting}
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <Input
-                      label="Tu nombre completo"
-                      name="joinFullName"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      error={fieldErrors.fullName}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                  <Select
-                    label="Área o departamento"
-                    name="joinDepartment"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    options={DEPARTMENT_OPTIONS}
-                    error={fieldErrors.department}
-                    disabled={isSubmitting}
-                  />
-                  <Input
-                    label="Tu rol en la empresa"
-                    name="joinJobTitle"
-                    placeholder="Ej. Analista de Operaciones"
-                    value={jobTitle}
-                    onChange={(e) => setJobTitle(e.target.value)}
-                    error={fieldErrors.jobTitle}
-                    disabled={isSubmitting}
-                  />
-                </div>
+                <Input
+                  label="Tu nombre completo"
+                  name="joinFullName"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  error={fieldErrors.fullName}
+                  disabled={isSubmitting}
+                  helperText="El Owner de la organización asignará tu departamento y cargo oficial tras unirte."
+                />
 
                 <div className="pt-2">
                   <Button type="submit" className="w-full" isLoading={isSubmitting}>

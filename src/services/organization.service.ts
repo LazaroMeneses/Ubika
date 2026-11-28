@@ -31,8 +31,8 @@ export interface CreateOrganizationOnboardingInput {
 export interface JoinOrganizationInput {
   inviteCode: string;
   fullName: string;
-  jobTitle: string;
-  department: string;
+  jobTitle?: string;
+  department?: string;
 }
 
 function mapProfileRow(row: ProfileRow): Profile {
@@ -234,8 +234,8 @@ export const organizationService = {
     const { error } = await supabase.rpc('accept_organization_invitation', {
       p_invite_code: input.inviteCode.trim(),
       p_full_name: input.fullName.trim(),
-      p_job_title: input.jobTitle.trim(),
-      p_department: input.department.trim(),
+      p_job_title: input.jobTitle?.trim() || '',
+      p_department: input.department?.trim() || '',
     });
 
     if (error) {

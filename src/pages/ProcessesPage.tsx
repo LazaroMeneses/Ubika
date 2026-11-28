@@ -250,6 +250,7 @@ export function ProcessesPage() {
         <SideDrawer
           open={isFormOpen}
           onClose={() => setIsFormOpen(false)}
+          onSubmit={handleSubmit}
           title={editingId ? 'Editar procedimiento' : 'Documentar nuevo proceso'}
           description="Define categoría, responsable, pasos ordenados y documentos oficiales de respaldo."
           badge={<Badge variant="info">Processes</Badge>}
@@ -267,7 +268,6 @@ export function ProcessesPage() {
               </Button>
               <Button
                 type="submit"
-                form="process-drawer-form"
                 size="sm"
                 className="h-10 w-full sm:h-9 sm:w-auto"
                 isLoading={isSaving}
@@ -277,7 +277,7 @@ export function ProcessesPage() {
             </div>
           }
         >
-          <form id="process-drawer-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <div className="space-y-4">
             {formError && <Alert variant="danger">{formError}</Alert>}
 
             <Input
@@ -364,7 +364,7 @@ export function ProcessesPage() {
               onChange={setDocumentIds}
               disabled={isSaving}
             />
-          </form>
+          </div>
         </SideDrawer>
       )}
 

@@ -266,6 +266,7 @@ export function DecisionsPage() {
         <SideDrawer
           open={isFormOpen}
           onClose={() => setIsFormOpen(false)}
+          onSubmit={handleSubmit}
           title={editingId ? 'Editar decisión' : 'Registrar nueva decisión'}
           description="Documenta el acuerdo, motivo, resultado esperado, responsable y documentos de respaldo."
           badge={<Badge variant="info">Decisions</Badge>}
@@ -283,7 +284,6 @@ export function DecisionsPage() {
               </Button>
               <Button
                 type="submit"
-                form="decision-drawer-form"
                 size="sm"
                 className="h-10 w-full sm:h-9 sm:w-auto"
                 isLoading={isSaving}
@@ -293,7 +293,7 @@ export function DecisionsPage() {
             </div>
           }
         >
-          <form id="decision-drawer-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <div className="space-y-4">
             {formError && <Alert variant="danger">{formError}</Alert>}
 
             <Input
@@ -391,7 +391,7 @@ export function DecisionsPage() {
               onChange={setDocumentIds}
               disabled={isSaving}
             />
-          </form>
+          </div>
         </SideDrawer>
       )}
 
