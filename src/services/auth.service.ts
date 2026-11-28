@@ -1,6 +1,17 @@
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { getSupabaseClient, isSupabaseConfigured } from '@/integrations/supabase/client';
+import { appEnv } from '@/utils/env';
 import { AppError } from '@/utils/errors';
+
+export function getAuthRedirectBaseUrl(): string | undefined {
+  if (appEnv.appUrl) {
+    return appEnv.appUrl.replace(/\/+$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return undefined;
+}
 
 export interface SignUpInput {
   fullName: string;
@@ -87,8 +98,8 @@ export const authService = {
 
   async signUp(input: SignUpInput): Promise<SignUpResult> {
     const supabase = getSupabaseClient();
-    const emailRedirectTo =
-      typeof window !== 'undefined' ? `${window.location.origin}/auth/login` : undefined;
+    const baseUrl = getAuthRedirectBaseUrl();
+    const emailRedirectTo = baseUrl ? `${baseUrl}/auth/login` : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email: input.email.trim().toLowerCase(),
@@ -136,8 +147,8 @@ export const authService = {
 
   async requestPasswordReset(email: string): Promise<void> {
     const supabase = getSupabaseClient();
-    const redirectTo =
-      typeof window !== 'undefined' ? `${window.location.origin}/auth/reset-password` : undefined;
+    const baseUrl = getAuthRedirectBaseUrl();
+    const redirectTo = baseUrl ? `${baseUrl}/auth/reset-password` : undefined;
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo,

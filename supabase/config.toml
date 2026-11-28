@@ -12,8 +12,9 @@ major_version = 15
 
 [auth]
 enabled = true
-site_url = "http://localhost:5173"
+site_url = "https://ubika-nine.vercel.app"
 additional_redirect_urls = [
+  "https://ubika-nine.vercel.app/**",
   "http://localhost:5173/**",
   "capacitor://localhost",
   "http://localhost"

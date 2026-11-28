@@ -1,0 +1,23 @@
+{
+  "name": "UBIKA — Company Memory Platform",
+  "short_name": "ubika",
+  "description": "Tu empresa tiene memoria. Conocimiento conectado. Inteligencia compartida.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#101827",
+  "icons": [
+    {
+      "src": "/brand/png/ubika-app-icon-dark.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/png/ubika-app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

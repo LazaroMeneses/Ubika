@@ -48,7 +48,7 @@ export function AppShell() {
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-border-subtle bg-surface lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-border-subtle px-5">
-          <UbikaMark />
+          <UbikaMark variant="primary-horizontal" sizeClassName="h-7" />
           <Badge variant="neutral" className="font-mono text-[11px]">
             v0.1
           </Badge>
@@ -184,10 +184,10 @@ export function AppShell() {
               >
                 <Menu className="h-4 w-4" />
               </button>
-              <UbikaMark compact />
+              <UbikaMark variant="app-icon-dark" sizeClassName="h-7 w-7" />
               <div className="min-w-0">
                 <p className="truncate font-sans text-sm font-bold text-navy">
-                  {activeOrganization?.name ?? 'UBIKA'}
+                  {activeOrganization?.name ?? 'ubika'}
                 </p>
               </div>
             </div>
@@ -246,7 +246,7 @@ export function AppShell() {
           />
           <div className="safe-pt safe-pb relative flex w-72 max-w-[85vw] flex-col bg-surface shadow-[var(--shadow-elevated)]">
             <div className="flex h-14 items-center justify-between border-b border-border-subtle px-4">
-              <UbikaMark />
+              <UbikaMark variant="primary-horizontal" sizeClassName="h-7" />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}

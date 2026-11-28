@@ -51,11 +51,12 @@ SELECT extname, extversion FROM pg_extension WHERE extname IN ('vector', 'pgcryp
 
 ---
 
-## Configuración de Auth Redirect URLs (para Etapa 5 y Etapa 10 Android)
+## Configuración de Auth Redirect URLs (Vercel + Local + Android)
 
 En **Authentication → URL Configuration**:
-- **Site URL:** `http://localhost:5173` (y tu dominio de producción cuando despliegue)
+- **Site URL:** `https://ubika-nine.vercel.app`
 - **Additional Redirect URLs:**
+  - `https://ubika-nine.vercel.app/**`
   - `http://localhost:5173/**`
   - `capacitor://localhost`
   - `http://localhost`

@@ -13,14 +13,11 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
     <div className="grid min-h-screen bg-cloud lg:grid-cols-12">
       {/* Editorial Brand Column (Desktop) */}
       <aside className="hidden flex-col justify-between bg-navy p-12 text-cloud lg:col-span-5 lg:flex">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5">
-            <UbikaMark compact />
-          </div>
-          <div>
-            <p className="font-sans text-sm font-bold tracking-[0.08em] text-cloud">UBIKA</p>
-            <p className="text-[11px] text-neutral-gray">Company Memory Platform</p>
-          </div>
+        <div className="flex items-center justify-between">
+          <UbikaMark variant="reverse-horizontal" sizeClassName="h-9" />
+          <span className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[10px] text-neutral-gray">
+            Company Memory
+          </span>
         </div>
 
         <div className="max-w-md space-y-6">
@@ -65,7 +62,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       {/* Form Column */}
       <main className="safe-pt safe-pb flex flex-col justify-between px-5 py-8 sm:px-8 lg:col-span-7 lg:px-16 lg:py-12">
         <div className="lg:hidden">
-          <UbikaMark />
+          <UbikaMark variant="primary-horizontal" sizeClassName="h-8" />
         </div>
 
         <div className="mx-auto my-auto w-full max-w-md py-8">

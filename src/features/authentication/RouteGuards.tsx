@@ -16,7 +16,8 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
         <div className="w-full max-w-md space-y-4">
           <Alert variant="warning" title="Supabase no está configurado">
             Define <code>VITE_SUPABASE_URL</code> y <code>VITE_SUPABASE_ANON_KEY</code> en{' '}
-            <code>.env.local</code> para habilitar autenticación y persistencia empresarial.
+            <code>.env.local</code> (local) o en las Environment Variables de Vercel y vuelve a
+            desplegar para habilitar autenticación y persistencia empresarial.
           </Alert>
         </div>
       </div>

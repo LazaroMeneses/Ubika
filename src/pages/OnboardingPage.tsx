@@ -204,7 +204,7 @@ export function OnboardingPage() {
     <div className="safe-pt safe-pb min-h-screen bg-cloud text-navy">
       <header className="border-b border-border-subtle bg-surface">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <UbikaMark />
+          <UbikaMark variant="primary-horizontal" sizeClassName="h-7" />
           <div className="flex items-center gap-3">
             {isAddingOrg && (
               <Button variant="ghost" size="sm" onClick={() => navigate('/')}>

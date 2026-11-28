@@ -34,6 +34,7 @@ const envSchema = z.object({
     .enum(['development', 'staging', 'production'])
     .optional()
     .default('development'),
+  VITE_APP_URL: optionalUrlSchema,
   VITE_ENABLE_DEMO_MODE: z
     .string()
     .optional()
@@ -44,6 +45,7 @@ const envSchema = z.object({
 export interface AppEnvironment {
   appName: string;
   appEnv: 'development' | 'staging' | 'production';
+  appUrl?: string;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   isSupabaseConfigured: boolean;
@@ -88,6 +90,7 @@ export function parseAppEnvironment(
   return {
     appName: data.VITE_APP_NAME,
     appEnv: data.VITE_APP_ENV,
+    appUrl: data.VITE_APP_URL?.replace(/\/+$/, ''),
     supabaseUrl: data.VITE_SUPABASE_URL,
     supabaseAnonKey: data.VITE_SUPABASE_ANON_KEY,
     isSupabaseConfigured,

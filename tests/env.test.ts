@@ -17,11 +17,13 @@ describe('parseAppEnvironment', () => {
     const result = parseAppEnvironment({
       VITE_SUPABASE_URL: 'https://demo-project.supabase.co',
       VITE_SUPABASE_ANON_KEY: 'public-anon-key-placeholder',
+      VITE_APP_URL: 'https://ubika-nine.vercel.app/',
       VITE_MYCELIUM_PROXY_URL: 'https://demo-project.supabase.co/functions/v1/mycelium-proxy',
       VITE_ENABLE_DEMO_MODE: 'true',
     });
 
     expect(result.isSupabaseConfigured).toBe(true);
+    expect(result.appUrl).toBe('https://ubika-nine.vercel.app');
     expect(result.isMyceliumProxyConfigured).toBe(true);
     expect(result.isDemoModeEnabled).toBe(true);
     expect(result.validationErrors).toEqual([]);
