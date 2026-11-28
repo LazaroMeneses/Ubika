@@ -16,6 +16,8 @@ export interface ApiResponse {
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://ubika-nine.vercel.app',
   'http://localhost:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:5173',
   'http://localhost',
   'capacitor://localhost',
 ];

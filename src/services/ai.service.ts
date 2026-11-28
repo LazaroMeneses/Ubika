@@ -28,17 +28,19 @@ export interface AISynthesisResult {
 }
 
 export function resolveApiBaseUrl(): string {
+  if (import.meta.env.MODE === 'test') {
+    return '';
+  }
+
   if (typeof window !== 'undefined') {
     const { protocol, hostname } = window.location;
-    // Native Capacitor WebView (`capacitor://localhost` or Android `http://localhost`) calls deployed Vercel API
+    // Both Capacitor WebView (`capacitor://localhost`, `http://localhost`) and local Vite dev
+    // (`http://localhost:5173`) don't host Vercel Serverless `/api/*` routes, so call `VITE_APP_URL`.
     if (
       (protocol === 'capacitor:' || hostname === 'localhost' || hostname === '127.0.0.1') &&
       appEnv.appUrl
     ) {
-      // In local Vite dev (`localhost:5173`), prefer same-origin `/api` unless running in Capacitor
-      if (protocol === 'capacitor:' || window.location.port === '') {
-        return appEnv.appUrl.replace(/\/+$/, '');
-      }
+      return appEnv.appUrl.replace(/\/+$/, '');
     }
   }
   return '';
