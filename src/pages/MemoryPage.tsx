@@ -1,0 +1,304 @@
+import { useMemo, useState } from 'react';
+import { Database, FileText, Library, RefreshCw, Search } from 'lucide-react';
+import { EmptyState } from '@/components/feedback/EmptyState';
+import { Alert } from '@/components/ui/Alert';
+import { Badge, type BadgeVariant } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent } from '@/components/ui/Card';
+import { useAuth } from '@/features/authentication/auth-context';
+import {
+  ConnectedSourcesPanel,
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_STATUS_LABELS,
+  DocumentInspectorDrawer,
+  DocumentUploaderPanel,
+  useConnectedSources,
+  useOrganizationDocuments,
+} from '@/features/memory';
+import type { OrganizationDocumentItem } from '@/services/document.service';
+import type { DocumentStatus } from '@/types/domain';
+import { cn } from '@/utils/cn';
+import { toAppError } from '@/utils/errors';
+import { canWriteWorkspaceContent, formatFileSize, formatRelativeTime } from '@/utils/format';
+
+type MemoryTab = 'documents' | 'sources';
+
+const STATUS_BADGE: Record<DocumentStatus, BadgeVariant> = {
+  indexed: 'verified',
+  processing: 'info',
+  uploaded: 'neutral',
+  failed: 'danger',
+};
+
+export function MemoryPage() {
+  const { activeOrganization, activeRole } = useAuth();
+  const canUpload = canWriteWorkspaceContent(activeRole);
+
+  const documentsQuery = useOrganizationDocuments(activeOrganization?.id);
+  const sourcesQuery = useConnectedSources(activeOrganization?.id);
+
+  const [activeTab, setActiveTab] = useState<MemoryTab>('documents');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | DocumentStatus>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+
+  const documents = useMemo(() => documentsQuery.data ?? [], [documentsQuery.data]);
+  const sources = useMemo(() => sourcesQuery.data ?? [], [sourcesQuery.data]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { total: documents.length, indexed: 0, processing: 0, uploaded: 0, failed: 0 };
+    for (const d of documents) {
+      counts[d.status] += 1;
+    }
+    return counts;
+  }, [documents]);
+
+  const filteredDocuments = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return documents.filter((doc) => {
+      if (statusFilter !== 'all' && doc.status !== statusFilter) return false;
+      if (categoryFilter !== 'all' && (doc.category ?? 'General') !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        doc.title.toLowerCase().includes(q) ||
+        doc.fileName.toLowerCase().includes(q) ||
+        (doc.category ?? '').toLowerCase().includes(q) ||
+        doc.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [categoryFilter, documents, searchTerm, statusFilter]);
+
+  const selectedDocument: OrganizationDocumentItem | null = useMemo(
+    () => documents.find((d) => d.id === selectedDocumentId) ?? null,
+    [documents, selectedDocumentId],
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <header className="flex flex-col gap-3 border-b border-border-subtle pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="verified">Memory · Almacenamiento privado RLS</Badge>
+            <Badge variant="neutral" className="font-mono">
+              {statusCounts.indexed}/{statusCounts.total} indexados
+            </Badge>
+          </div>
+          <h1 className="font-sans text-2xl font-bold tracking-tight text-navy">
+            Memoria documental
+          </h1>
+          <p className="max-w-2xl text-sm text-ink-secondary">
+            Incorpora, clasifica e indexa los documentos de{' '}
+            <strong className="font-semibold text-navy">
+              {activeOrganization?.name ?? 'tu organización'}
+            </strong>{' '}
+            conservando trazabilidad completa hacia cada fragmento recuperable.
+          </p>
+        </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            void documentsQuery.refetch();
+            void sourcesQuery.refetch();
+          }}
+          isLoading={documentsQuery.isFetching && !documentsQuery.isLoading}
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Actualizar
+        </Button>
+      </header>
+
+      {/* Tabs */}
+      <div
+        role="tablist"
+        aria-label="Vistas del módulo Memory"
+        className="flex gap-1.5 border-b border-border-subtle pb-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'documents'}
+          onClick={() => setActiveTab('documents')}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+            activeTab === 'documents'
+              ? 'bg-navy text-cloud'
+              : 'text-ink-secondary hover:bg-surface-subtle hover:text-navy',
+          )}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Documentos ({statusCounts.total})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'sources'}
+          onClick={() => setActiveTab('sources')}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+            activeTab === 'sources'
+              ? 'bg-navy text-cloud'
+              : 'text-ink-secondary hover:bg-surface-subtle hover:text-navy',
+          )}
+        >
+          <Database className="h-3.5 w-3.5" />
+          Fuentes ({sources.length})
+        </button>
+      </div>
+
+      {activeTab === 'documents' ? (
+        <div className="space-y-6">
+          {canUpload ? (
+            <DocumentUploaderPanel
+              sources={sources}
+              onUploaded={(docId) => setSelectedDocumentId(docId)}
+            />
+          ) : (
+            <Alert variant="info">
+              Tu rol actual es <strong>Lector</strong>. Puedes consultar documentos, metadatos y
+              fragmentos indexados de la organización, pero no subir ni eliminar archivos.
+            </Alert>
+          )}
+
+          {/* Filter Bar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar por título, archivo o etiqueta..."
+                aria-label="Buscar documentos"
+                className="h-9 w-full rounded-lg border border-border-subtle bg-surface pl-9 pr-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/20"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar por estado"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'all' | DocumentStatus)}
+                className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none"
+              >
+                <option value="all">Todos los estados ({statusCounts.total})</option>
+                <option value="indexed">Indexed ({statusCounts.indexed})</option>
+                <option value="processing">Processing ({statusCounts.processing})</option>
+                <option value="uploaded">Uploaded ({statusCounts.uploaded})</option>
+                <option value="failed">Failed ({statusCounts.failed})</option>
+              </select>
+
+              <select
+                aria-label="Filtrar por categoría"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs text-navy focus:border-electric focus:outline-none"
+              >
+                <option value="all">Todas las categorías</option>
+                {DOCUMENT_CATEGORIES.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.value}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {documentsQuery.error && (
+            <Alert variant="danger">{toAppError(documentsQuery.error).message}</Alert>
+          )}
+
+          {/* Document List */}
+          {documentsQuery.isLoading ? (
+            <Card>
+              <CardContent className="space-y-3 py-5">
+                <div className="h-12 animate-pulse rounded-lg bg-surface-subtle" />
+                <div className="h-12 animate-pulse rounded-lg bg-surface-subtle" />
+                <div className="h-12 animate-pulse rounded-lg bg-surface-subtle" />
+              </CardContent>
+            </Card>
+          ) : filteredDocuments.length === 0 ? (
+            <EmptyState
+              icon={<Library className="h-5 w-5" />}
+              title={
+                documents.length === 0
+                  ? 'Aún no hay documentos en la memoria empresarial'
+                  : 'Ningún documento coincide con los filtros actuales'
+              }
+              description={
+                documents.length === 0
+                  ? 'Sube tu primer manual operativo, acta de reunión o procedimiento (PDF, DOCX, TXT o MD) para indexar sus fragmentos y consultarlos desde UBIKA.'
+                  : 'Ajusta el término de búsqueda o los filtros de estado y categoría.'
+              }
+            />
+          ) : (
+            <Card>
+              <CardContent className="divide-y divide-border-subtle p-0">
+                {filteredDocuments.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => setSelectedDocumentId(doc.id)}
+                    className="flex w-full flex-col gap-2.5 px-5 py-4 text-left transition-colors hover:bg-cloud sm:flex-row sm:items-center sm:justify-between cursor-pointer"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-navy">
+                          {doc.title}
+                        </span>
+                        <Badge variant={STATUS_BADGE[doc.status]}>
+                          {DOCUMENT_STATUS_LABELS[doc.status]}
+                        </Badge>
+                        {doc.category && <Badge variant="neutral">{doc.category}</Badge>}
+                      </div>
+                      <p className="truncate font-mono text-[11px] text-ink-muted">
+                        {doc.fileName} · {formatFileSize(doc.fileSizeBytes)} · {doc.chunkCount}{' '}
+                        fragmentos · Subido por {doc.uploaderName}
+                      </p>
+                      {doc.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {doc.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {doc.status === 'failed' && doc.processingError && (
+                        <p className="text-xs text-danger">{doc.processingError}</p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-3 text-xs text-ink-muted">
+                      <span className="font-mono text-[11px]">
+                        {formatRelativeTime(doc.createdAt)}
+                      </span>
+                      <span className="font-medium text-electric-dark">Inspeccionar →</span>
+                    </div>
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      ) : (
+        <ConnectedSourcesPanel sources={sources} isLoading={sourcesQuery.isLoading} />
+      )}
+
+      {selectedDocument && (
+        <DocumentInspectorDrawer
+          key={selectedDocument.id}
+          document={selectedDocument}
+          onClose={() => setSelectedDocumentId(null)}
+          onDeleted={() => setSelectedDocumentId(null)}
+        />
+      )}
+    </div>
+  );
+}

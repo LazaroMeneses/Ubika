@@ -169,11 +169,11 @@ describe('UBIKA Route Protection & AppShell', () => {
     expect(screen.getByText(/creó el espacio de la organización/i)).toBeInTheDocument();
   });
 
-  it('renders module specification transparently when visiting /memory while authenticated', () => {
-    renderAt('/memory', createAuthState());
+  it('renders module specification transparently when visiting /assistant while authenticated', () => {
+    renderAt('/assistant', createAuthState());
 
-    expect(screen.getByRole('heading', { name: /^Memory$/i })).toBeInTheDocument();
-    expect(screen.getByText(/Planificado · Etapa 7/i)).toBeInTheDocument();
-    expect(screen.getByText(/src\/features\/memory\//i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^UBIKA Assistant$/i })).toBeInTheDocument();
+    expect(screen.getByText(/Planificado · Etapa 8/i)).toBeInTheDocument();
+    expect(screen.getByText(/src\/features\/assistant\//i)).toBeInTheDocument();
   });
 });

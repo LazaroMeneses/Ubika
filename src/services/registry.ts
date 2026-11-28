@@ -46,14 +46,14 @@ export const SERVICE_REGISTRY: readonly ServiceDescriptor[] = [
     id: 'documents',
     name: 'Document Service',
     targetStage: 7,
-    implemented: false,
+    implemented: true,
     responsibility: 'Carga en Supabase Storage, metadatos, clasificación y eliminación segura.',
   },
   {
     id: 'file_processing',
     name: 'File Processing Service',
     targetStage: 7,
-    implemented: false,
+    implemented: true,
     responsibility: 'Extracción verificada (PDF/DOCX/TXT/MD), chunking e indexación trazable.',
   },
   {

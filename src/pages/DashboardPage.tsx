@@ -210,11 +210,14 @@ export function DashboardPage() {
             </div>
 
             {!isLoading && snapshot && snapshot.documents.total === 0 && (
-              <div className="rounded-lg border border-dashed border-border-strong bg-cloud px-4 py-3 text-xs text-ink-secondary">
-                Todavía no hay documentos incorporados en{' '}
-                <strong className="font-semibold text-navy">{activeOrganization?.name}</strong>. La
-                carga y procesamiento verificable de documentos (PDF, DOCX, TXT, MD) se habilitará
-                en la <span className="font-mono text-navy">Etapa 7</span>.
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border-strong bg-cloud px-4 py-3 text-xs text-ink-secondary">
+                <span>
+                  Todavía no hay documentos incorporados en{' '}
+                  <strong className="font-semibold text-navy">{activeOrganization?.name}</strong>.
+                </span>
+                <Link to="/memory" className="font-semibold text-electric-dark hover:underline">
+                  Incorporar primer documento →
+                </Link>
               </div>
             )}
           </CardContent>

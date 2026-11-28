@@ -711,6 +711,14 @@ export type Database = {
         Args: { p_document_id: string };
         Returns: boolean;
       };
+      save_document_chunks: {
+        Args: { p_document_id: string; p_chunks: Json };
+        Returns: number;
+      };
+      mark_document_processing_failed: {
+        Args: { p_document_id: string; p_error_message: string };
+        Returns: boolean;
+      };
       search_organization_chunks: {
         Args: {
           p_organization_id: string;
