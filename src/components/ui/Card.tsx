@@ -22,7 +22,10 @@ export function Card({ children, className, ...props }: CardProps) {
 export function CardHeader({ children, className, ...props }: CardProps) {
   return (
     <div
-      className={cn('flex flex-col gap-1 border-b border-border-subtle px-5 py-4', className)}
+      className={cn(
+        'flex flex-col gap-1 border-b border-border-subtle px-4 py-3.5 sm:px-5 sm:py-4',
+        className,
+      )}
       {...props}
     >
       {children}
@@ -43,12 +46,12 @@ export function CardDescription({
   children: ReactNode;
   className?: string;
 }) {
-  return <p className={cn('text-sm text-ink-secondary', className)}>{children}</p>;
+  return <p className={cn('text-xs text-ink-secondary sm:text-sm', className)}>{children}</p>;
 }
 
 export function CardContent({ children, className, ...props }: CardProps) {
   return (
-    <div className={cn('px-5 py-4', className)} {...props}>
+    <div className={cn('px-4 py-4 sm:px-5', className)} {...props}>
       {children}
     </div>
   );

@@ -167,58 +167,147 @@ export function DashboardPage() {
 
       {/* Memory Health & Connected Sources */}
       <section className="grid gap-5 lg:grid-cols-5 lg:gap-6">
-        <Card className="lg:col-span-3">
-          <CardHeader className="flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Estado de la Memoria Documental</CardTitle>
-              <CardDescription>
-                Distribución real de procesamiento e indexación en tu organización.
-              </CardDescription>
+        <Card className="overflow-hidden lg:col-span-3">
+          <CardHeader className="gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <CardTitle className="leading-snug">Estado de la Memoria Documental</CardTitle>
+                <CardDescription className="leading-relaxed">
+                  Distribución real de procesamiento e indexación en tu organización.
+                </CardDescription>
+              </div>
+              <Link
+                to="/memory"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border-subtle bg-cloud px-2.5 text-xs font-medium text-electric-dark transition-colors hover:border-electric hover:bg-surface"
+              >
+                <span className="hidden sm:inline">Ir a Memory</span>
+                <span className="sm:hidden">Memory</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <Link
-              to="/memory"
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-electric-dark hover:underline"
-            >
-              Ir a Memory
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
           </CardHeader>
+
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatusCounter
-                label="Indexed"
-                value={snapshot?.documents.indexed ?? 0}
-                accent="text-mint-dark"
-                isLoading={isLoading}
-              />
-              <StatusCounter
-                label="Processing"
-                value={snapshot?.documents.processing ?? 0}
-                accent="text-electric-dark"
-                isLoading={isLoading}
-              />
-              <StatusCounter
-                label="Uploaded"
-                value={snapshot?.documents.uploaded ?? 0}
-                accent="text-navy"
-                isLoading={isLoading}
-              />
-              <StatusCounter
-                label="Failed"
-                value={snapshot?.documents.failed ?? 0}
-                accent="text-danger"
-                isLoading={isLoading}
-              />
-            </div>
+            {/* Real Coverage Progress Strip */}
+            {(() => {
+              const total = snapshot?.documents.total ?? 0;
+              const indexed = snapshot?.documents.indexed ?? 0;
+              const processing = snapshot?.documents.processing ?? 0;
+              const uploaded = snapshot?.documents.uploaded ?? 0;
+              const failed = snapshot?.documents.failed ?? 0;
+              const indexedPct = total > 0 ? Math.round((indexed / total) * 100) : 0;
+
+              return (
+                <>
+                  <div className="space-y-2 rounded-xl border border-border-subtle bg-cloud/70 p-3">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-ink-secondary">
+                        Cobertura indexada en memoria
+                      </span>
+                      {isLoading ? (
+                        <span className="h-4 w-16 animate-pulse rounded bg-surface-subtle" />
+                      ) : (
+                        <span className="font-mono text-xs font-semibold text-navy">
+                          {indexed}/{total}{' '}
+                          <span className="text-ink-muted">({indexedPct}%)</span>
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className="flex h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+                      role="progressbar"
+                      aria-label="Porcentaje de documentos indexados"
+                      aria-valuenow={indexedPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      {total > 0 && (
+                        <>
+                          {indexed > 0 && (
+                            <div
+                              className="h-full bg-mint transition-all"
+                              style={{ width: `${(indexed / total) * 100}%` }}
+                            />
+                          )}
+                          {processing > 0 && (
+                            <div
+                              className="h-full bg-electric transition-all"
+                              style={{ width: `${(processing / total) * 100}%` }}
+                            />
+                          )}
+                          {uploaded > 0 && (
+                            <div
+                              className="h-full bg-navy/50 transition-all"
+                              style={{ width: `${(uploaded / total) * 100}%` }}
+                            />
+                          )}
+                          {failed > 0 && (
+                            <div
+                              className="h-full bg-danger transition-all"
+                              style={{ width: `${(failed / total) * 100}%` }}
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                    <StatusCounter
+                      label="Indexados"
+                      code="Indexed"
+                      value={indexed}
+                      accent="text-mint-dark"
+                      dotClassName="bg-mint"
+                      isLoading={isLoading}
+                    />
+                    <StatusCounter
+                      label="En proceso"
+                      code="Processing"
+                      value={processing}
+                      accent="text-electric-dark"
+                      dotClassName="bg-electric"
+                      isLoading={isLoading}
+                    />
+                    <StatusCounter
+                      label="Subidos"
+                      code="Uploaded"
+                      value={uploaded}
+                      accent="text-navy"
+                      dotClassName="bg-navy/60"
+                      isLoading={isLoading}
+                    />
+                    <StatusCounter
+                      label="Con error"
+                      code="Failed"
+                      value={failed}
+                      accent="text-danger"
+                      dotClassName="bg-danger"
+                      isLoading={isLoading}
+                    />
+                  </div>
+                </>
+              );
+            })()}
 
             {!isLoading && snapshot && snapshot.documents.total === 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border-strong bg-cloud px-4 py-3 text-xs text-ink-secondary">
-                <span>
-                  Todavía no hay documentos incorporados en{' '}
-                  <strong className="font-semibold text-navy">{activeOrganization?.name}</strong>.
-                </span>
-                <Link to="/memory" className="font-semibold text-electric-dark hover:underline">
-                  Incorporar primer documento →
+              <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border-strong bg-cloud p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                <div className="flex items-start gap-2.5 text-xs text-ink-secondary">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-navy">
+                    <FileText className="h-4 w-4" />
+                  </div>
+                  <p className="leading-relaxed">
+                    Todavía no hay documentos incorporados en{' '}
+                    <strong className="font-semibold text-navy">{activeOrganization?.name}</strong>.
+                    Sube PDF, DOCX, TXT o MD para activar el buscador y UBIKA Assistant.
+                  </p>
+                </div>
+                <Link
+                  to="/memory"
+                  className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-navy px-3.5 text-xs font-medium text-cloud transition-colors hover:bg-navy-soft sm:h-8 sm:w-auto sm:rounded-lg"
+                >
+                  Incorporar documento
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             )}
@@ -495,23 +584,33 @@ function MetricCard({
 
 function StatusCounter({
   label,
+  code,
   value,
   accent,
+  dotClassName,
   isLoading,
 }: {
   label: string;
+  code: string;
   value: number;
   accent: string;
+  dotClassName: string;
   isLoading: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border-subtle bg-cloud p-3">
-      <p className="font-mono text-[11px] uppercase text-ink-muted">{label}</p>
-      {isLoading ? (
-        <div className="mt-1.5 h-6 w-8 animate-pulse rounded bg-surface-subtle" />
-      ) : (
-        <p className={`mt-1 font-mono text-xl font-semibold ${accent}`}>{value}</p>
-      )}
+    <div className="flex flex-col justify-between rounded-xl border border-border-subtle bg-cloud p-3 transition-colors hover:border-border-strong">
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="truncate text-xs font-medium text-ink-secondary">{label}</span>
+        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClassName}`} aria-hidden="true" />
+      </div>
+      <div className="mt-2 flex items-baseline justify-between gap-2">
+        {isLoading ? (
+          <div className="h-7 w-9 animate-pulse rounded bg-surface-subtle" />
+        ) : (
+          <p className={`font-mono text-2xl font-semibold leading-none ${accent}`}>{value}</p>
+        )}
+        <span className="font-mono text-[10px] uppercase text-ink-muted">{code}</span>
+      </div>
     </div>
   );
 }
