@@ -317,7 +317,7 @@ export function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Fuentes de Conocimiento</CardTitle>
-            <CardDescription>Fuentes registradas en Supabase + adaptador de grafo.</CardDescription>
+            <CardDescription>Fuentes activas y catálogo registrado de tu organización.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {isLoading ? (
@@ -348,22 +348,19 @@ export function DashboardPage() {
                   );
                 })}
 
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface px-3 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Layers className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-navy">
-                        Mycelium Graph API (solo lectura)
-                      </p>
-                      <p className="font-mono text-[10px] text-ink-muted">
-                        services/memory-api proxy
-                      </p>
+                {env.myceliumProxyConfigured && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface px-3 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Layers className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-navy">
+                          Grafo de conocimiento conectado
+                        </p>
+                      </div>
                     </div>
+                    <Badge variant="verified">Activo</Badge>
                   </div>
-                  <Badge variant={env.myceliumProxyConfigured ? 'verified' : 'neutral'}>
-                    {env.myceliumProxyConfigured ? 'Configurado' : 'Pendiente'}
-                  </Badge>
-                </div>
+                )}
               </>
             )}
           </CardContent>

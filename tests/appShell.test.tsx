@@ -165,7 +165,7 @@ describe('UBIKA Route Protection & AppShell', () => {
       screen.getByRole('heading', { name: /Hola, Laura\. Tu empresa tiene memoria\./i }),
     ).toBeInTheDocument();
     expect(await screen.findByText(/Documentos internos UBIKA/i)).toBeInTheDocument();
-    expect(screen.getByText(/Mycelium Graph API \(solo lectura\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Mycelium Graph API/i)).toBeNull();
     expect(screen.getByText(/creó el espacio de la organización/i)).toBeInTheDocument();
   });
 

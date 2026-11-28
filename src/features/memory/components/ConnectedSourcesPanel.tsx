@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Database, Layers, Plus } from 'lucide-react';
+import { Database, Plus } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -9,10 +9,7 @@ import { Select } from '@/components/ui/Select';
 import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
 import { SOURCE_TYPE_LABELS, SOURCE_TYPE_OPTIONS } from '@/features/memory/constants';
-import {
-  useCreateConnectedSourceMutation,
-  useMyceliumStatus,
-} from '@/features/memory/hooks';
+import { useCreateConnectedSourceMutation } from '@/features/memory/hooks';
 import { createConnectedSourceSchema } from '@/features/memory/schemas';
 import type { ConnectedSourceItem } from '@/services/document.service';
 import type { ConnectedSourceStatus, ConnectedSourceType } from '@/types/domain';
@@ -34,7 +31,6 @@ interface ConnectedSourcesPanelProps {
 export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPanelProps) {
   const { user, activeOrganization, activeRole } = useAuth();
   const canManage = canManageOrganization(activeRole);
-  const myceliumQuery = useMyceliumStatus();
   const createSourceMutation = useCreateConnectedSourceMutation();
 
   const [isSourceDrawerOpen, setIsSourceDrawerOpen] = useState(false);
@@ -83,7 +79,7 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
     <div className="space-y-6">
       {feedback && <Alert variant={feedback.type}>{feedback.message}</Alert>}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
         {/* Registered Organization Sources */}
         <Card>
           <CardHeader>
@@ -151,64 +147,6 @@ export function ConnectedSourcesPanel({ sources, isLoading }: ConnectedSourcesPa
                 );
               })
             )}
-          </CardContent>
-        </Card>
-
-        {/* Mycelium Graph Adapter Live Status */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-navy" />
-              <CardTitle>Adaptador Mycelium Graph API</CardTitle>
-            </div>
-            <CardDescription>
-              Estado verificado en vivo del adaptador de grafo (<code>services/memory-api</code>).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {myceliumQuery.isLoading ? (
-              <div className="h-24 animate-pulse rounded-lg bg-surface-subtle" />
-            ) : myceliumQuery.data ? (
-              <div className="space-y-3 rounded-xl border border-border-subtle bg-cloud p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-navy">
-                    {myceliumQuery.data.label}
-                  </span>
-                  <Badge
-                    variant={
-                      myceliumQuery.data.state === 'ready'
-                        ? 'verified'
-                        : myceliumQuery.data.state === 'pending_configuration'
-                          ? 'warning'
-                          : 'danger'
-                    }
-                  >
-                    {myceliumQuery.data.state === 'ready'
-                      ? 'Conectado'
-                      : myceliumQuery.data.state === 'pending_configuration'
-                        ? 'Pendiente de proxy'
-                        : 'No disponible'}
-                  </Badge>
-                </div>
-                <p className="text-xs leading-relaxed text-ink-secondary">
-                  {myceliumQuery.data.summary}
-                </p>
-                <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                  <Badge variant="neutral">
-                    Ingesta HTTP: {myceliumQuery.data.supportsIngestion ? 'Sí' : 'No (solo lectura)'}
-                  </Badge>
-                  <Badge variant="neutral">
-                    Grafo: {myceliumQuery.data.supportsGraphTraversal ? 'Sí' : 'No'}
-                  </Badge>
-                </div>
-              </div>
-            ) : null}
-
-            <Alert variant="info">
-              La ingesta multi-tenant de documentos se ejecuta directamente en{' '}
-              <strong>Supabase Storage + document_chunks</strong>. Mycelium se integra como
-              enriquecedor de grafo de solo lectura mediante Edge Function proxy (Etapa 8).
-            </Alert>
           </CardContent>
         </Card>
       </div>

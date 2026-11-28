@@ -20,7 +20,6 @@ export const DOCUMENT_STATUS_LABELS: Record<DocumentStatus, string> = {
 
 export const SOURCE_TYPE_OPTIONS: readonly SelectOption[] = [
   { value: 'manual_upload', label: 'Carga directa en UBIKA' },
-  { value: 'mycelium_graph', label: 'Mycelium Graph API (solo lectura)' },
   { value: 'google_drive', label: 'Google Drive (catálogo / pendiente sync)' },
   { value: 'notion', label: 'Notion (catálogo / pendiente sync)' },
   { value: 'slack', label: 'Slack (catálogo / pendiente sync)' },

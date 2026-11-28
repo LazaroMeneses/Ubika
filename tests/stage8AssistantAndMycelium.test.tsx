@@ -204,7 +204,7 @@ describe('Stage 8 — Grounded Retrieval, Demo Mode Separation & UBIKA Assistant
     expect(terms).not.toContain('donde');
   });
 
-  it('renders AssistantPage with honest Mycelium pending status and clear Real vs Demo mode switch', async () => {
+  it('renders AssistantPage cleanly without unconfigured Mycelium clutter and clear Real vs Demo mode switch', async () => {
     render(
       <AppProviders authOverride={buildAuth()}>
         <MemoryRouter initialEntries={['/assistant']}>
@@ -214,7 +214,7 @@ describe('Stage 8 — Grounded Retrieval, Demo Mode Separation & UBIKA Assistant
     );
 
     expect(await screen.findByRole('heading', { name: /Consulta la memoria empresarial/i })).toBeInTheDocument();
-    expect(screen.getByText(/Mycelium: Integración pendiente/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Mycelium:/i)).toBeNull();
 
     const demoBtn = screen.queryByRole('button', { name: /Modo Demo/i });
     if (demoBtn) {

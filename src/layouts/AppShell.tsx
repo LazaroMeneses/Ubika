@@ -163,17 +163,12 @@ export function AppShell() {
                 {envStatus.supabaseConfigured ? 'Activo' : 'Pendiente'}
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between">
-              <span className="text-ink-secondary">Mycelium Proxy</span>
-              <span
-                className={cn(
-                  'font-mono',
-                  envStatus.myceliumProxyConfigured ? 'text-mint-dark' : 'text-ink-muted',
-                )}
-              >
-                {envStatus.myceliumProxyConfigured ? 'Activo' : 'Pendiente'}
-              </span>
-            </div>
+            {envStatus.myceliumProxyConfigured && (
+              <div className="mt-1 flex items-center justify-between">
+                <span className="text-ink-secondary">Grafo</span>
+                <span className="font-mono text-mint-dark">Activo</span>
+              </div>
+            )}
           </div>
 
           <p className="text-[10px] leading-snug text-ink-muted">

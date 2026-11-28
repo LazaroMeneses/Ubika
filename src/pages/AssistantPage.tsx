@@ -4,7 +4,6 @@ import {
   Database,
   FlaskConical,
   History,
-  Layers,
   MessageSquarePlus,
   MessageSquareText,
   Send,
@@ -257,12 +256,11 @@ export function AssistantPage() {
             >
               IA: {aiConfigured ? `Gemini (${aiModelLabel})` : 'Pendiente GEMINI_API_KEY'}
             </Badge>
-            <Badge
-              variant={myceliumReady ? 'verified' : 'neutral'}
-              className="shrink-0 font-mono text-[10px] sm:text-[11px]"
-            >
-              Mycelium: {myceliumReady ? 'Proxy activo' : 'Integración pendiente'}
-            </Badge>
+            {myceliumReady && (
+              <Badge variant="verified" className="shrink-0 font-mono text-[10px] sm:text-[11px]">
+                Grafo activo
+              </Badge>
+            )}
           </div>
           <h1 className="font-sans text-lg font-bold tracking-tight text-navy sm:text-2xl">
             Consulta la memoria empresarial
@@ -328,21 +326,11 @@ export function AssistantPage() {
       </header>
 
       {/* Honest Mode Banner */}
-      {mode === 'demo' ? (
+      {mode === 'demo' && (
         <Alert variant="warning" title="Modo Demostración separado activo">
           Respuestas sobre un <strong>conjunto de datos ficticio</strong> para mostrar citas,
           inferencias y vacíos sin mezclar datos reales de tu organización.
         </Alert>
-      ) : (
-        !myceliumReady && (
-          <div className="hidden items-center gap-2 rounded-lg border border-border-subtle bg-surface px-4 py-2 text-xs text-ink-secondary lg:flex">
-            <Layers className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-            <span>
-              Memoria real en <strong>Supabase (document_chunks + procesos + decisiones + proyectos)</strong>.
-              Grafo <strong>Mycelium</strong> pendiente de proxy (<code>VITE_MYCELIUM_PROXY_URL</code>).
-            </span>
-          </div>
-        )
       )}
 
       {/* Viewport-Locked Chat Workspace (Fits cleanly above mobile bottom bar) */}
