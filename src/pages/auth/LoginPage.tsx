@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -11,6 +11,8 @@ import { toAppError } from '@/utils/errors';
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const accountDeleted = searchParams.get('accountDeleted') === '1';
   const redirectTarget =
     (location.state as { from?: string } | null)?.from &&
     (location.state as { from?: string }).from !== '/auth/login'
@@ -66,6 +68,11 @@ export function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {accountDeleted && (
+          <Alert variant="success">
+            Tu cuenta fue eliminada permanentemente tras verificar tu correo electrónico.
+          </Alert>
+        )}
         {submitError && <Alert variant="danger">{submitError}</Alert>}
 
         <Input

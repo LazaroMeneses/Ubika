@@ -1,8 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { aiService } from '@/services/ai.service';
 import {
   assistantService,
   type SendAssistantQueryInput,
 } from '@/services/assistant.service';
+
+export function useAIHealth() {
+  return useQuery({
+    queryKey: ['assistant', 'ai-health'],
+    queryFn: () => aiService.checkHealth(),
+    staleTime: 60_000,
+  });
+}
 
 export function useAssistantConversations(organizationId: string | null | undefined) {
   return useQuery({

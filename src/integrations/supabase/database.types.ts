@@ -64,7 +64,7 @@ export type Database = {
           company_size: string | null;
           industry: string | null;
           onboarding_metadata: Json;
-          created_by: string;
+          created_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -75,7 +75,7 @@ export type Database = {
           company_size?: string | null;
           industry?: string | null;
           onboarding_metadata?: Json;
-          created_by: string;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -86,7 +86,7 @@ export type Database = {
           company_size?: string | null;
           industry?: string | null;
           onboarding_metadata?: Json;
-          created_by?: string;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -247,7 +247,7 @@ export type Database = {
           processing_error: string | null;
           chunk_count: number;
           checksum_sha256: string | null;
-          uploaded_by: string;
+          uploaded_by: string | null;
           deleted_at: string | null;
           created_at: string;
           updated_at: string;
@@ -359,7 +359,7 @@ export type Database = {
           start_date: string | null;
           target_date: string | null;
           pending_items: Json;
-          created_by: string;
+          created_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -409,7 +409,7 @@ export type Database = {
           rationale: string;
           expected_outcome: string | null;
           status: Database['public']['Enums']['decision_status'];
-          created_by: string;
+          created_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -456,7 +456,7 @@ export type Database = {
           owner_id: string | null;
           status: Database['public']['Enums']['process_status'];
           version: number;
-          created_by: string;
+          created_by: string | null;
           created_at: string;
           updated_at: string;
         };

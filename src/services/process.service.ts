@@ -15,7 +15,7 @@ export interface ProcessDetailItem {
   status: ProcessStatus;
   version: number;
   linkedDocuments: LinkedDocumentSummary[];
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

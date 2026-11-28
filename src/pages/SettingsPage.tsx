@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, KeyRound, User, Users } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/features/authentication/auth-context';
 import {
@@ -20,9 +21,24 @@ const TABS: ReadonlyArray<{ id: SettingsTab; label: string; icon: typeof User }>
   { id: 'account', label: 'Cuenta y seguridad', icon: KeyRound },
 ];
 
+function parseTabParam(raw: string | null): SettingsTab | null {
+  if (raw === 'profile' || raw === 'organization' || raw === 'team' || raw === 'account') {
+    return raw;
+  }
+  return null;
+}
+
 export function SettingsPage() {
   const { activeOrganization, activeRole } = useAuth();
-  const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
+  const [searchParams] = useSearchParams();
+  const urlTab = parseTabParam(searchParams.get('tab'));
+  const [activeTab, setActiveTab] = useState<SettingsTab>(urlTab ?? 'profile');
+
+  useEffect(() => {
+    if (urlTab) {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab]);
 
   return (
     <div className="space-y-6">

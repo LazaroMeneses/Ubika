@@ -23,6 +23,22 @@ vi.mock('@/services/assistant.service', () => ({
   },
 }));
 
+vi.mock('@/services/ai.service', () => ({
+  aiService: {
+    checkHealth: vi.fn().mockResolvedValue({
+      configured: false,
+      provider: 'gemini',
+      chatModel: 'gemini-2.5-flash',
+      embeddingModel: 'gemini-embedding-001',
+      vectorDimensions: 1536,
+      reachable: false,
+    }),
+    embedTexts: vi.fn().mockResolvedValue(null),
+    synthesizeGroundedAnswer: vi.fn().mockResolvedValue(null),
+  },
+  formatPgVectorLiteral: (vector: number[]) => `[${vector.join(',')}]`,
+}));
+
 function buildAuth(): AuthContextValue {
   const user = {
     id: 'user-1',

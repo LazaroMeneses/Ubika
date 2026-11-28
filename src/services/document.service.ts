@@ -10,6 +10,7 @@ import type {
   DocumentStatus,
 } from '@/types/domain';
 import { AppError } from '@/utils/errors';
+import { aiService } from './ai.service';
 import {
   computeFileSha256,
   extractAndChunkFile,
@@ -37,7 +38,7 @@ export interface OrganizationDocumentItem {
   processingError: string | null;
   chunkCount: number;
   checksumSha256: string | null;
-  uploadedBy: string;
+  uploadedBy: string | null;
   uploaderName: string;
   createdAt: string;
   updatedAt: string;
@@ -129,14 +130,21 @@ async function persistIndexedChunks(
   chunks: ExtractedChunkPayload[],
 ): Promise<number> {
   const supabase = getSupabaseClient();
-  const payload = chunks.map((chunk) => ({
+  // Best-effort semantic embeddings via /api/embeddings (falls back cleanly to FTS if unconfigured)
+  const embeddingLiterals = await aiService.embedTexts(
+    chunks.map((chunk) => `${documentTitle}\n${chunk.content}`),
+    'document',
+  );
+
+  const payload = chunks.map((chunk, idx) => ({
     chunk_index: chunk.chunkIndex,
     content: chunk.content,
     token_count: chunk.tokenCount,
     metadata: chunk.metadata as Json,
+    embedding: embeddingLiterals?.[idx] ?? null,
   }));
 
-  // Prefer atomic SECURITY DEFINER RPC (Migration 0006 — works for owner, admin, and uploading member)
+  // Prefer atomic SECURITY DEFINER RPC (Migrations 0006/0007 — works for owner, admin, and uploading member)
   const { data: rpcCount, error: rpcError } = await supabase.rpc('save_document_chunks', {
     p_document_id: documentId,
     p_chunks: payload as unknown as Json,
@@ -165,13 +173,14 @@ async function persistIndexedChunks(
     throw mapDocumentError(deleteErr);
   }
 
-  const rows = chunks.map((chunk) => ({
+  const rows = chunks.map((chunk, idx) => ({
     organization_id: organizationId,
     document_id: documentId,
     chunk_index: chunk.chunkIndex,
     content: chunk.content,
     token_count: chunk.tokenCount,
     metadata: chunk.metadata as Json,
+    embedding: embeddingLiterals?.[idx] ?? null,
   }));
 
   const { error: insertErr } = await supabase.from('document_chunks').insert(rows);
@@ -251,7 +260,9 @@ export const documentService = {
     const docRows: DocumentRow[] = docsRes.data ?? [];
     const sourceMap = new Map((sourcesRes.data ?? []).map((s) => [s.id, s.name]));
 
-    const uploaderIds = Array.from(new Set(docRows.map((d) => d.uploaded_by)));
+    const uploaderIds = Array.from(
+      new Set(docRows.map((d) => d.uploaded_by).filter((id): id is string => Boolean(id))),
+    );
     const uploaderMap = new Map<string, string>();
 
     if (uploaderIds.length > 0) {
@@ -282,7 +293,9 @@ export const documentService = {
       chunkCount: doc.chunk_count,
       checksumSha256: doc.checksum_sha256,
       uploadedBy: doc.uploaded_by,
-      uploaderName: uploaderMap.get(doc.uploaded_by) ?? 'Miembro',
+      uploaderName: doc.uploaded_by
+        ? (uploaderMap.get(doc.uploaded_by) ?? 'Miembro')
+        : 'Usuario eliminado',
       createdAt: doc.created_at,
       updatedAt: doc.updated_at,
     }));

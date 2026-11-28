@@ -17,7 +17,7 @@ export interface DecisionDetailItem {
   expectedOutcome: string | null;
   status: DecisionStatus;
   linkedDocuments: LinkedDocumentSummary[];
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

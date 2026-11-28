@@ -30,7 +30,7 @@ const EXPECTED_TABLES = [
 ];
 
 describe('Stage 4 — Supabase Migrations & Security Hygiene', () => {
-  it('ships all 6 ordered versioned SQL migrations', () => {
+  it('ships all 8 ordered versioned SQL migrations', () => {
     const files = fs.readdirSync(MIGRATIONS_DIR).sort();
     expect(files).toEqual([
       '202611270001_extensions_and_enums.sql',
@@ -39,6 +39,8 @@ describe('Stage 4 — Supabase Migrations & Security Hygiene', () => {
       '202611270004_rls_and_storage_policies.sql',
       '202611270005_authenticated_table_grants.sql',
       '202611270006_document_indexing_rpc.sql',
+      '202611270007_chunk_embeddings_rpc.sql',
+      '202611270008_account_deletion_verification.sql',
     ]);
   });
 

@@ -34,7 +34,7 @@ export interface ProjectDetailItem {
   pendingItems: string[];
   linkedDocuments: LinkedDocumentSummary[];
   linkedDecisions: LinkedDecisionSummary[];
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

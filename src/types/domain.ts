@@ -46,7 +46,7 @@ export interface Organization {
   companySize: string | null;
   industry: string | null;
   onboardingMetadata: Record<string, unknown>;
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,7 +74,7 @@ export interface DocumentRecord {
   status: DocumentStatus;
   processingError: string | null;
   chunkCount: number;
-  uploadedBy: string;
+  uploadedBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

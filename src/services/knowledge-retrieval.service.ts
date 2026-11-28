@@ -2,6 +2,7 @@ import { MyceliumGraphAdapter } from '@/integrations/mycelium/adapter';
 import type { MyceliumNodeSummary } from '@/integrations/mycelium/types';
 import { getSupabaseClient } from '@/integrations/supabase/client';
 import type { DecisionStatus, ProjectStatus } from '@/types/domain';
+import { aiService } from './ai.service';
 
 export type CitationEntityType = 'document' | 'process' | 'decision' | 'project' | 'mycelium_node';
 
@@ -26,7 +27,13 @@ export interface StructuredAssistantResponse {
   inferences: string[];
   missingInformation: string[];
   citations: AssistantCitation[];
-  engineUsed: 'supabase_hybrid' | 'supabase_with_mycelium' | 'demo_sandbox';
+  engineUsed:
+    | 'gemini_rag'
+    | 'gemini_rag_mycelium'
+    | 'supabase_hybrid'
+    | 'supabase_with_mycelium'
+    | 'demo_sandbox';
+  aiModel?: string;
   isDemoData: boolean;
   myceliumStatusNote?: string;
 }
@@ -85,6 +92,7 @@ export interface RetrievedOrganizationEvidence {
   myceliumNodes: MyceliumNodeSummary[];
   myceliumUsed: boolean;
   myceliumNote: string;
+  semanticSearchUsed?: boolean;
   totalIndexedDocuments: number;
 }
 
@@ -392,6 +400,10 @@ export const knowledgeRetrievalService = {
     const terms = Array.from(new Set([...extractSearchTerms(query), ...conversationContextTerms]));
     const searchQuery = query.trim();
 
+    // Generate 1536-dim semantic vector for hybrid FTS + pgvector retrieval when Gemini API is configured
+    const queryEmbeddings = await aiService.embedTexts([searchQuery], 'query');
+    const queryEmbeddingLiteral = queryEmbeddings?.[0] ?? null;
+
     const [
       rpcChunksRes,
       indexedCountRes,
@@ -402,6 +414,7 @@ export const knowledgeRetrievalService = {
       supabase.rpc('search_organization_chunks', {
         p_organization_id: organizationId,
         p_query_text: searchQuery,
+        p_query_embedding: queryEmbeddingLiteral,
         p_match_count: 6,
       }),
       supabase
@@ -633,6 +646,7 @@ export const knowledgeRetrievalService = {
       myceliumNodes,
       myceliumUsed,
       myceliumNote,
+      semanticSearchUsed: Boolean(queryEmbeddingLiteral),
       totalIndexedDocuments: indexedCountRes.count ?? 0,
     };
   },

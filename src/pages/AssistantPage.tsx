@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
   StructuredMessageCard,
+  useAIHealth,
   useAssistantConversations,
   useConversationMessages,
   useCreateConversationMutation,
@@ -31,6 +32,7 @@ import { formatRelativeTime } from '@/utils/format';
 export function AssistantPage() {
   const { user, activeOrganization } = useAuth();
   const myceliumStatusQuery = useMyceliumStatus();
+  const aiHealthQuery = useAIHealth();
 
   const conversationsQuery = useAssistantConversations(activeOrganization?.id);
   const createConversationMutation = useCreateConversationMutation();
@@ -139,14 +141,24 @@ export function AssistantPage() {
         .filter((m) => m.senderType === 'user')
         .map((m) => m.content);
 
+      const conversationHistory = messages
+        .filter((m) => m.senderType === 'user' || m.senderType === 'assistant')
+        .slice(-6)
+        .map((m) => ({
+          role: m.senderType as 'user' | 'assistant',
+          content: m.content,
+        }));
+
       setDraftQuery('');
       await sendMessageMutation.mutateAsync({
         organizationId: activeOrganization.id,
+        organizationName: activeOrganization.name,
         userId: user.id,
         conversationId: targetConversationId,
         query: clean,
         mode: effectiveMode,
         previousUserQueries,
+        conversationHistory,
       });
     } catch (err) {
       setSubmitError(toAppError(err).message);
@@ -159,6 +171,8 @@ export function AssistantPage() {
   }
 
   const myceliumReady = myceliumStatusQuery.data?.state === 'ready';
+  const aiConfigured = Boolean(aiHealthQuery.data?.configured);
+  const aiModelLabel = aiHealthQuery.data?.chatModel ?? 'gemini-2.5-flash';
 
   return (
     <div className="space-y-5">
@@ -167,6 +181,12 @@ export function AssistantPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="info">UBIKA Assistant</Badge>
+            <Badge
+              variant={aiConfigured ? 'verified' : 'warning'}
+              className="font-mono text-[11px]"
+            >
+              IA: {aiConfigured ? `Gemini (${aiModelLabel})` : 'Pendiente GEMINI_API_KEY'}
+            </Badge>
             <Badge variant={myceliumReady ? 'verified' : 'neutral'} className="font-mono text-[11px]">
               Mycelium: {myceliumReady ? 'Proxy activo' : 'Integración pendiente'}
             </Badge>

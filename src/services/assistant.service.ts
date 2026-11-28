@@ -1,6 +1,7 @@
 import { getSupabaseClient } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/database.types';
 import { AppError } from '@/utils/errors';
+import { aiService } from './ai.service';
 import { queryDemoSandboxMemory } from './demo-memory.service';
 import {
   buildGroundedResponse,
@@ -38,11 +39,13 @@ export interface AssistantMessageItem {
 
 export interface SendAssistantQueryInput {
   organizationId: string;
+  organizationName?: string;
   userId: string;
   conversationId: string;
   query: string;
   mode: AssistantMode;
   previousUserQueries?: string[];
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
 }
 
 function mapAssistantError(error: { message?: string; code?: string }): AppError {
@@ -75,10 +78,13 @@ function parseStructuredResponse(raw: Json | null): StructuredAssistantResponse 
       ? (candidate.citations as AssistantCitation[])
       : [],
     engineUsed:
+      candidate.engineUsed === 'gemini_rag' ||
+      candidate.engineUsed === 'gemini_rag_mycelium' ||
       candidate.engineUsed === 'supabase_with_mycelium' ||
       candidate.engineUsed === 'demo_sandbox'
         ? candidate.engineUsed
         : 'supabase_hybrid',
+    aiModel: typeof candidate.aiModel === 'string' ? candidate.aiModel : undefined,
     isDemoData: Boolean(candidate.isDemoData),
     myceliumStatusNote:
       typeof candidate.myceliumStatusNote === 'string' ? candidate.myceliumStatusNote : undefined,
@@ -231,7 +237,41 @@ export const assistantService = {
         cleanQuery,
         contextTerms,
       );
-      structured = buildGroundedResponse(cleanQuery, evidence);
+      const deterministic = buildGroundedResponse(cleanQuery, evidence);
+
+      // Synthesize natural grounded response with Gemini API via /api/assistant when configured
+      const aiSynthesized = await aiService.synthesizeGroundedAnswer({
+        organizationId: input.organizationId,
+        organizationName: input.organizationName ?? 'Organización',
+        query: cleanQuery,
+        evidence: deterministic.citations.map((cit) => ({
+          id: cit.id,
+          entityType: cit.entityType,
+          title: cit.title,
+          subtitle: cit.subtitle,
+          excerpt: cit.excerpt,
+        })),
+        conversationHistory: input.conversationHistory ?? [],
+      });
+
+      if (aiSynthesized) {
+        const searchLabel = evidence.semanticSearchUsed
+          ? 'Búsqueda híbrida pgvector + FTS'
+          : 'Búsqueda FTS en Supabase';
+        structured = {
+          summary: aiSynthesized.summary,
+          sourcedClaims: aiSynthesized.sourcedClaims,
+          inferences: aiSynthesized.inferences,
+          missingInformation: aiSynthesized.missingInformation,
+          citations: deterministic.citations,
+          engineUsed: evidence.myceliumUsed ? 'gemini_rag_mycelium' : 'gemini_rag',
+          aiModel: aiSynthesized.model,
+          isDemoData: false,
+          myceliumStatusNote: `${searchLabel} · Síntesis: ${aiSynthesized.model}. ${evidence.myceliumNote}`,
+        };
+      } else {
+        structured = deterministic;
+      }
     }
 
     // 3. Persist grounded assistant response with full citations

@@ -22,6 +22,7 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   'process.created': 'documentó un procedimiento operativo',
   'process.updated': 'actualizó un procedimiento operativo',
   'process.deleted': 'eliminó un procedimiento operativo',
+  'account.deleted': 'eliminó permanentemente su cuenta personal',
 };
 
 export function describeActivityAction(

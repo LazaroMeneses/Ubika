@@ -68,10 +68,18 @@ export function StructuredMessageCard({ message }: StructuredMessageCardProps) {
             </span>
             {isDemo ? (
               <Badge variant="demo">MODO DEMO · Datos ficticios</Badge>
+            ) : message.engineUsed === 'gemini_rag_mycelium' ? (
+              <Badge variant="verified">
+                Gemini ({structured?.aiModel ?? '2.5-flash'}) + Mycelium
+              </Badge>
+            ) : message.engineUsed === 'gemini_rag' ? (
+              <Badge variant="verified">
+                Gemini ({structured?.aiModel ?? '2.5-flash'}) · pgvector + RLS
+              </Badge>
             ) : message.engineUsed === 'supabase_with_mycelium' ? (
               <Badge variant="verified">Supabase + Mycelium Graph</Badge>
             ) : (
-              <Badge variant="info">Supabase Memory (RLS)</Badge>
+              <Badge variant="info">Supabase Memory (FTS · RLS)</Badge>
             )}
           </div>
           <span className="font-mono text-[10px] text-ink-muted">
