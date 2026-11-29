@@ -517,7 +517,12 @@ export function TeamAndRolesSection() {
                 <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
                   {(invitationsQuery.data ?? []).map((inv) => {
                     const isAccepted = Boolean(inv.acceptedAt);
-                    const isExpired = !isAccepted && new Date(inv.expiresAt).getTime() < Date.now();
+                    const createdMs = new Date(inv.createdAt).getTime();
+                    const expiresMs = new Date(inv.expiresAt).getTime();
+                    const nowMs = Date.now();
+                    // Guard against shifted local PC clocks (e.g. system date set months ahead of server UTC)
+                    const clockLooksAligned = Math.abs(nowMs - createdMs) < 45 * 86_400_000;
+                    const isExpired = !isAccepted && clockLooksAligned && expiresMs < nowMs;
                     return (
                       <div
                         key={inv.id}

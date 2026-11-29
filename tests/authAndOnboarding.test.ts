@@ -7,7 +7,10 @@ import {
   joinOrganizationSchema,
 } from '@/features/onboarding/schemas';
 import { mapSupabaseAuthError } from '@/services/auth.service';
-import { slugifyOrganizationName } from '@/services/organization.service';
+import {
+  normalizeInviteCodeClient,
+  slugifyOrganizationName,
+} from '@/services/organization.service';
 
 describe('Stage 5 — Auth & Onboarding Validation', () => {
   it('validates strong passwords and matching confirmation on registration', () => {
@@ -68,6 +71,11 @@ describe('Stage 5 — Auth & Onboarding Validation', () => {
     });
     expect(joinPayload.success).toBe(true);
     expect(joinOrganizationSchema.safeParse({ inviteCode: 'corto' }).success).toBe(false);
+
+    // Normalizes uppercase Android keyboard paste, hyphens, and surrounding label text
+    expect(
+      normalizeInviteCodeClient('  Código: A1B2C3D4-E5F6-7890-ABCD-EF1234567890 · Expira '),
+    ).toBe('a1b2c3d4e5f67890abcdef1234567890');
   });
 
   it('maps Supabase auth errors into friendly localized AppError codes', () => {

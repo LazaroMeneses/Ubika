@@ -1739,6 +1739,10 @@ GRANT EXECUTE ON FUNCTION public.prepare_account_deletion(uuid) TO service_role;
 -- =============================================================================
 -- MIGRATION 0009: Owner-Only Employee Profile, Department & Role Governance
 -- =============================================================================
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO service_role;
 DROP POLICY IF EXISTS "profiles_update_owner_or_onboarding" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_update_self" ON public.profiles;
 

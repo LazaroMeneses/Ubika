@@ -5,6 +5,12 @@
 -- job_title, department, or member roles once part of an organization, while still
 -- allowing multi-org users to switch default_organization_id seamlessly.
 
+-- 0. Ensure service_role has explicit table, sequence, and routine grants on public schema
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO service_role;
+
 -- 1. Keep self-row RLS for default_organization_id, guarded by strict BEFORE UPDATE trigger
 DROP POLICY IF EXISTS "profiles_update_owner_or_onboarding" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_update_self" ON public.profiles;

@@ -69,6 +69,15 @@ function mapOrganizationRow(row: OrganizationRow): Organization {
   };
 }
 
+export function normalizeInviteCodeClient(raw: string): string {
+  const trimmed = raw.trim();
+  const hexMatch = trimmed.replace(/-/g, '').match(/[0-9a-f]{32}/i);
+  if (hexMatch) {
+    return hexMatch[0].toLowerCase();
+  }
+  return trimmed.replace(/\s+/g, '').toLowerCase();
+}
+
 export function slugifyOrganizationName(name: string): string {
   const base = name
     .normalize('NFD')
@@ -228,7 +237,7 @@ export const organizationService = {
 
   async joinOrganizationByInviteCode(input: JoinOrganizationInput): Promise<void> {
     const supabase = getSupabaseClient();
-    const cleanCode = input.inviteCode.trim();
+    const cleanCode = normalizeInviteCodeClient(input.inviteCode);
 
     // Primary path: Server API applies Owner-preassigned role, department, and jobTitle atomically
     const { data: sessionData } = await supabase.auth.getSession();

@@ -600,6 +600,9 @@ export function OnboardingPage() {
                   label="Código de invitación"
                   name="inviteCode"
                   placeholder="Pega aquí el código recibido"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
                   error={fieldErrors.inviteCode}
