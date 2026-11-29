@@ -1,5 +1,17 @@
-import { useMemo, useState } from 'react';
-import { Database, FileText, Library, Plus, RefreshCw, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  Database,
+  FileText,
+  Library,
+  Mic,
+  Network,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
@@ -7,22 +19,28 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { SideDrawer } from '@/components/ui/SideDrawer';
 import { useAuth } from '@/features/authentication/auth-context';
+import { useOrganizationDecisions } from '@/features/decisions/hooks';
 import {
   ConnectedSourcesPanel,
   DOCUMENT_CATEGORIES,
   DOCUMENT_STATUS_LABELS,
   DocumentInspectorDrawer,
   DocumentUploaderPanel,
+  MeetingCaptureDrawer,
+  MemoryKnowledgeGraph,
   useConnectedSources,
   useOrganizationDocuments,
 } from '@/features/memory';
+import { useOrganizationProcesses } from '@/features/processes/hooks';
+import { useOrganizationProjects } from '@/features/projects/hooks';
 import type { OrganizationDocumentItem } from '@/services/document.service';
+import { enterpriseSeedService } from '@/services/enterprise-seed.service';
 import type { DocumentStatus } from '@/types/domain';
 import { cn } from '@/utils/cn';
 import { toAppError } from '@/utils/errors';
 import { canWriteWorkspaceContent, formatFileSize, formatRelativeTime } from '@/utils/format';
 
-type MemoryTab = 'documents' | 'sources';
+type MemoryTab = 'documents' | 'graph' | 'sources';
 
 const STATUS_BADGE: Record<DocumentStatus, BadgeVariant> = {
   indexed: 'verified',
@@ -32,21 +50,80 @@ const STATUS_BADGE: Record<DocumentStatus, BadgeVariant> = {
 };
 
 export function MemoryPage() {
-  const { activeOrganization, activeRole } = useAuth();
+  const { user, activeOrganization, activeRole } = useAuth();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canUpload = canWriteWorkspaceContent(activeRole);
 
   const documentsQuery = useOrganizationDocuments(activeOrganization?.id);
   const sourcesQuery = useConnectedSources(activeOrganization?.id);
+  const projectsQuery = useOrganizationProjects(activeOrganization?.id);
+  const decisionsQuery = useOrganizationDecisions(activeOrganization?.id);
+  const processesQuery = useOrganizationProcesses(activeOrganization?.id);
 
-  const [activeTab, setActiveTab] = useState<MemoryTab>('documents');
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<MemoryTab>(
+    initialTab === 'graph' ? 'graph' : initialTab === 'sources' ? 'sources' : 'documents',
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | DocumentStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
   const [isUploadDrawerOpen, setIsUploadDrawerOpen] = useState(false);
+  const [isMeetingDrawerOpen, setIsMeetingDrawerOpen] = useState(false);
+  const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [seedError, setSeedError] = useState<string | null>(null);
+  const [isSeeding, setIsSeeding] = useState(false);
+
+  useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (requested === 'graph' || requested === 'sources' || requested === 'documents') {
+      setActiveTab(requested);
+    }
+  }, [searchParams]);
+
+  function selectTab(tab: MemoryTab) {
+    setActiveTab(tab);
+    if (tab === 'documents') {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab }, { replace: true });
+    }
+  }
+
+  async function handleSeedEnterpriseCase() {
+    if (!activeOrganization || !user) return;
+    setSeedError(null);
+    setActionBanner(null);
+    setIsSeeding(true);
+    try {
+      const res = await enterpriseSeedService.seedRealisticEnterpriseCase({
+        organizationId: activeOrganization.id,
+        userId: user.id,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['memory', 'documents'] }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'decisions'] }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'processes'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+      setActionBanner(
+        `Caso empresarial cargado: ${res.documentsCreated} documentos indexados, ${res.projectsCreated} proyectos, ${res.decisionsCreated} decisiones y ${res.processesCreated} procesos interconectados.`,
+      );
+      selectTab('graph');
+    } catch (err) {
+      setSeedError(toAppError(err).message);
+    } finally {
+      setIsSeeding(false);
+    }
+  }
 
   const documents = useMemo(() => documentsQuery.data ?? [], [documentsQuery.data]);
   const sources = useMemo(() => sourcesQuery.data ?? [], [sourcesQuery.data]);
+  const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
+  const decisions = useMemo(() => decisionsQuery.data ?? [], [decisionsQuery.data]);
+  const processes = useMemo(() => processesQuery.data ?? [], [processesQuery.data]);
 
   const statusCounts = useMemo(() => {
     const counts = { total: documents.length, indexed: 0, processing: 0, uploaded: 0, failed: 0 };
@@ -88,18 +165,18 @@ export function MemoryPage() {
             </Badge>
           </div>
           <h1 className="font-sans text-2xl font-bold tracking-tight text-navy">
-            Memoria documental
+            Memoria documental y relacional
           </h1>
           <p className="max-w-2xl text-sm text-ink-secondary">
-            Incorpora, clasifica e indexa los documentos de{' '}
+            Incorpora documentos, captura reuniones con voz e inspecciona el grafo vivo de{' '}
             <strong className="font-semibold text-navy">
               {activeOrganization?.name ?? 'tu organización'}
             </strong>{' '}
-            conservando trazabilidad completa hacia cada fragmento recuperable.
+            con trazabilidad completa hacia cada fragmento.
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Button
             variant="secondary"
             size="sm"
@@ -107,6 +184,9 @@ export function MemoryPage() {
             onClick={() => {
               void documentsQuery.refetch();
               void sourcesQuery.refetch();
+              void projectsQuery.refetch();
+              void decisionsQuery.refetch();
+              void processesQuery.refetch();
             }}
             isLoading={documentsQuery.isFetching && !documentsQuery.isLoading}
           >
@@ -114,53 +194,84 @@ export function MemoryPage() {
             Actualizar
           </Button>
           {canUpload && (
-            <Button
-              size="sm"
-              className="h-10 w-full sm:h-8 sm:w-auto"
-              onClick={() => setIsUploadDrawerOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              Subir documento
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 w-full sm:h-8 sm:w-auto"
+                onClick={() => setIsMeetingDrawerOpen(true)}
+              >
+                <Mic className="h-3.5 w-3.5 text-electric" />
+                Capturar reunión / voz
+              </Button>
+              <Button
+                size="sm"
+                className="h-10 w-full sm:h-8 sm:w-auto"
+                onClick={() => setIsUploadDrawerOpen(true)}
+              >
+                <Plus className="h-4 w-4" />
+                Subir documento
+              </Button>
+            </>
           )}
         </div>
       </header>
+
+      {actionBanner && <Alert variant="success">{actionBanner}</Alert>}
+      {seedError && <Alert variant="danger">{seedError}</Alert>}
 
       {/* Tabs */}
       <div
         role="tablist"
         aria-label="Vistas del módulo Memory"
-        className="grid grid-cols-2 gap-1.5 border-b border-border-subtle pb-2.5 sm:flex"
+        className="grid grid-cols-3 gap-1.5 border-b border-border-subtle pb-2.5 sm:flex"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'documents'}
-          onClick={() => setActiveTab('documents')}
+          onClick={() => selectTab('documents')}
           className={cn(
-            'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg',
+            'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg sm:px-3.5',
             activeTab === 'documents'
               ? 'bg-navy text-cloud'
               : 'bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-navy sm:bg-transparent',
           )}
         >
-          <FileText className="h-3.5 w-3.5" />
-          Documentos ({statusCounts.total})
+          <FileText className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Documentos ({statusCounts.total})</span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'graph'}
+          onClick={() => selectTab('graph')}
+          className={cn(
+            'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg sm:px-3.5',
+            activeTab === 'graph'
+              ? 'bg-navy text-cloud'
+              : 'bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-navy sm:bg-transparent',
+          )}
+        >
+          <Network className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Grafo vivo</span>
+        </button>
+
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'sources'}
-          onClick={() => setActiveTab('sources')}
+          onClick={() => selectTab('sources')}
           className={cn(
-            'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg',
+            'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors cursor-pointer sm:h-9 sm:rounded-lg sm:px-3.5',
             activeTab === 'sources'
               ? 'bg-navy text-cloud'
               : 'bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-navy sm:bg-transparent',
           )}
         >
-          <Database className="h-3.5 w-3.5" />
-          Fuentes ({sources.length})
+          <Database className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Fuentes ({sources.length})</span>
         </button>
       </div>
 
@@ -231,19 +342,41 @@ export function MemoryPage() {
               </CardContent>
             </Card>
           ) : filteredDocuments.length === 0 ? (
-            <EmptyState
-              icon={<Library className="h-5 w-5" />}
-              title={
-                documents.length === 0
-                  ? 'Aún no hay documentos en la memoria empresarial'
-                  : 'Ningún documento coincide con los filtros actuales'
-              }
-              description={
-                documents.length === 0
-                  ? 'Sube tu primer manual operativo, acta de reunión o procedimiento (PDF, DOCX, TXT o MD) para indexar sus fragmentos y consultarlos desde UBIKA.'
-                  : 'Ajusta el término de búsqueda o los filtros de estado y categoría.'
-              }
-            />
+            <div className="space-y-4">
+              <EmptyState
+                icon={<Library className="h-5 w-5" />}
+                title={
+                  documents.length === 0
+                    ? 'Aún no hay documentos en la memoria empresarial'
+                    : 'Ningún documento coincide con los filtros actuales'
+                }
+                description={
+                  documents.length === 0
+                    ? 'Sube tu primer manual operativo, captura una reunión con voz o carga un caso empresarial completo de ejemplo en 1 clic.'
+                    : 'Ajusta el término de búsqueda o los filtros de estado y categoría.'
+                }
+              />
+              {documents.length === 0 && canUpload && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsMeetingDrawerOpen(true)}
+                  >
+                    <Mic className="h-3.5 w-3.5 text-electric" />
+                    Capturar reunión con voz
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => void handleSeedEnterpriseCase()}
+                    isLoading={isSeeding}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Cargar caso empresarial realista (1 clic)
+                  </Button>
+                </div>
+              )}
+            </div>
           ) : (
             <Card>
               <CardContent className="divide-y divide-border-subtle p-0">
@@ -297,6 +430,22 @@ export function MemoryPage() {
             </Card>
           )}
         </div>
+      ) : activeTab === 'graph' ? (
+        <MemoryKnowledgeGraph
+          documents={documents}
+          projects={projects}
+          decisions={decisions}
+          processes={processes}
+          isLoading={
+            documentsQuery.isLoading ||
+            projectsQuery.isLoading ||
+            decisionsQuery.isLoading ||
+            processesQuery.isLoading
+          }
+          onInspectDocument={(docId) => setSelectedDocumentId(docId)}
+          onSeedDemoCase={canUpload ? () => void handleSeedEnterpriseCase() : undefined}
+          isSeeding={isSeeding}
+        />
       ) : (
         <ConnectedSourcesPanel sources={sources} isLoading={sourcesQuery.isLoading} />
       )}
@@ -320,6 +469,20 @@ export function MemoryPage() {
             }}
           />
         </SideDrawer>
+      )}
+
+      {canUpload && activeOrganization && user && (
+        <MeetingCaptureDrawer
+          open={isMeetingDrawerOpen}
+          onClose={() => setIsMeetingDrawerOpen(false)}
+          organizationId={activeOrganization.id}
+          organizationName={activeOrganization.name}
+          userId={user.id}
+          onCompleted={(msg) => {
+            setActionBanner(msg);
+            selectTab('graph');
+          }}
+        />
       )}
 
       {selectedDocument && (

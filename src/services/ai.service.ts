@@ -107,6 +107,134 @@ export interface AISynthesisResult {
   model: string;
 }
 
+export interface ExtractedMeetingDecision {
+  title: string;
+  description: string;
+  rationale: string;
+  expectedOutcome?: string;
+  status: 'approved' | 'proposed';
+}
+
+export interface ExtractedMeetingProject {
+  name: string;
+  code?: string;
+  description: string;
+  status: 'planning' | 'active' | 'at_risk';
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  pendingItems: string[];
+}
+
+export interface ExtractedMeetingProcess {
+  title: string;
+  category: string;
+  summary: string;
+  steps: string[];
+}
+
+export interface ExtractedMeetingIntelligence {
+  documentTitle: string;
+  category: string;
+  tags: string[];
+  executiveSummary: string;
+  structuredMarkdown: string;
+  decisions: ExtractedMeetingDecision[];
+  projects: ExtractedMeetingProject[];
+  processes: ExtractedMeetingProcess[];
+  provider: 'gemini' | 'local_structured';
+  model: string;
+}
+
+function buildLocalStructuredMeetingFallback(
+  rawNotes: string,
+  meetingTitle?: string,
+): ExtractedMeetingIntelligence {
+  const lines = rawNotes
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[-*•\d.)\s]+/, '').trim())
+    .filter((l) => l.length > 4);
+
+  const dateIso = new Date().toISOString().slice(0, 10);
+  const title = meetingTitle?.trim() || `Acta operativa — ${dateIso}`;
+
+  const decisions: ExtractedMeetingDecision[] = [];
+  const projects: ExtractedMeetingProject[] = [];
+  const processes: ExtractedMeetingProcess[] = [];
+
+  for (const line of lines) {
+    const low = line.toLowerCase();
+    if (
+      low.includes('acordamos') ||
+      low.includes('decidimos') ||
+      low.includes('aprobar') ||
+      low.includes('aprobamos') ||
+      low.includes('decisión')
+    ) {
+      decisions.push({
+        title: line.slice(0, 90),
+        description: line,
+        rationale: 'Acuerdo explícito capturado desde nota de reunión.',
+        expectedOutcome: 'Alineación operativa del equipo.',
+        status: low.includes('propues') ? 'proposed' : 'approved',
+      });
+    } else if (
+      low.includes('proyecto') ||
+      low.includes('lanzamiento') ||
+      low.includes('migración') ||
+      low.includes('riesgo')
+    ) {
+      const isRisk = low.includes('riesgo') || low.includes('bloqueo') || low.includes('retraso');
+      projects.push({
+        name: line.slice(0, 75),
+        code: `ACT-${projects.length + 1}`,
+        description: line,
+        status: isRisk ? 'at_risk' : 'active',
+        priority: isRisk ? 'high' : 'medium',
+        pendingItems: lines.slice(0, 3),
+      });
+    } else if (
+      low.includes('proceso') ||
+      low.includes('protocolo') ||
+      low.includes('paso a paso') ||
+      low.includes('flujo')
+    ) {
+      processes.push({
+        title: line.slice(0, 80),
+        category: 'Operaciones',
+        summary: line,
+        steps: lines.slice(0, 4),
+      });
+    }
+  }
+
+  const summary =
+    lines.slice(0, 2).join(' ') || 'Registro estructurado a partir de notas operativas.';
+
+  const structuredMarkdown = [
+    `# ${title}`,
+    '',
+    `**Fecha:** ${dateIso}`,
+    '',
+    '## Resumen ejecutivo',
+    summary,
+    '',
+    '## Notas y puntos tratados',
+    ...lines.map((l) => `- ${l}`),
+  ].join('\n');
+
+  return {
+    documentTitle: title,
+    category: 'Decisiones y Actas',
+    tags: ['acta', 'reunion', 'operaciones'],
+    executiveSummary: summary,
+    structuredMarkdown,
+    decisions: decisions.slice(0, 4),
+    projects: projects.slice(0, 3),
+    processes: processes.slice(0, 3),
+    provider: 'local_structured',
+    model: 'structured-parser',
+  };
+}
+
 export function resolveApiBaseUrl(): string {
   if (import.meta.env.MODE === 'test') {
     return '';
@@ -267,6 +395,64 @@ export const aiService = {
       return (await res.json()) as AISynthesisResult;
     } catch {
       return null;
+    }
+  },
+
+  /**
+   * Calls `/api/meeting-extract` (Gemini JSON schema) to structure raw meeting notes
+   * or voice transcripts into an indexed Markdown document + Decisions + Projects + Processes.
+   * Falls back cleanly to deterministic local structured extraction if offline/undeployed.
+   */
+  async extractMeetingIntelligence(input: {
+    organizationId: string;
+    organizationName: string;
+    rawNotes: string;
+    meetingTitle?: string;
+  }): Promise<ExtractedMeetingIntelligence> {
+    const token = await getCurrentAccessToken();
+    if (!token) {
+      return buildLocalStructuredMeetingFallback(input.rawNotes, input.meetingTitle);
+    }
+
+    try {
+      const base = resolveApiBaseUrl();
+      const res = await fetch(`${base}/api/meeting-extract`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(input),
+      });
+
+      if (!res.ok) {
+        return buildLocalStructuredMeetingFallback(input.rawNotes, input.meetingTitle);
+      }
+
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        return buildLocalStructuredMeetingFallback(input.rawNotes, input.meetingTitle);
+      }
+
+      const parsed = (await res.json()) as Partial<ExtractedMeetingIntelligence>;
+      if (!parsed.documentTitle || !parsed.structuredMarkdown) {
+        return buildLocalStructuredMeetingFallback(input.rawNotes, input.meetingTitle);
+      }
+
+      return {
+        documentTitle: parsed.documentTitle,
+        category: parsed.category ?? 'Decisiones y Actas',
+        tags: Array.isArray(parsed.tags) ? parsed.tags.slice(0, 6) : ['acta', 'reunion'],
+        executiveSummary: parsed.executiveSummary ?? '',
+        structuredMarkdown: parsed.structuredMarkdown,
+        decisions: Array.isArray(parsed.decisions) ? parsed.decisions : [],
+        projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+        processes: Array.isArray(parsed.processes) ? parsed.processes : [],
+        provider: 'gemini',
+        model: parsed.model ?? 'gemini-flash-lite-latest',
+      };
+    } catch {
+      return buildLocalStructuredMeetingFallback(input.rawNotes, input.meetingTitle);
     }
   },
 };

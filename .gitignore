@@ -40,3 +40,6 @@ android/local.properties
 
 # Standalone Pitch repository (tracked separately at LazaroMeneses/Ubika-Pitch)
 ubika-pitch/
+
+# Promotional Video Remotion workspace & rendered MP4 outputs
+ubika-video/

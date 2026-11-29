@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   ArrowRight,
@@ -8,6 +10,7 @@ import {
   GitCommitHorizontal,
   Layers,
   MessageSquareText,
+  Mic,
   RefreshCw,
   Users,
 } from 'lucide-react';
@@ -17,10 +20,22 @@ import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useAuth } from '@/features/authentication/auth-context';
-import { describeActivityAction, useDashboardSnapshot } from '@/features/dashboard';
+import {
+  describeActivityAction,
+  MemoryGapRadarCard,
+  useDashboardSnapshot,
+} from '@/features/dashboard';
+import { MeetingCaptureDrawer } from '@/features/memory';
 import { useEnvironmentStatus } from '@/hooks/useEnvironmentStatus';
+import { enterpriseSeedService } from '@/services/enterprise-seed.service';
 import type { ConnectedSourceStatus, DecisionStatus, ProjectStatus } from '@/types/domain';
-import { ROLE_LABELS, formatRelativeTime, formatShortDate } from '@/utils/format';
+import { toAppError } from '@/utils/errors';
+import {
+  canWriteWorkspaceContent,
+  ROLE_LABELS,
+  formatRelativeTime,
+  formatShortDate,
+} from '@/utils/format';
 
 const SOURCE_STATUS_META: Record<ConnectedSourceStatus, { label: string; variant: BadgeVariant }> = {
   active: { label: 'Activa', variant: 'verified' },
@@ -46,13 +61,51 @@ const DECISION_STATUS_META: Record<DecisionStatus, { label: string; variant: Bad
 };
 
 export function DashboardPage() {
-  const { profile, activeOrganization, activeRole } = useAuth();
+  const { user, profile, activeOrganization, activeRole } = useAuth();
+  const queryClient = useQueryClient();
   const env = useEnvironmentStatus();
+  const canWrite = canWriteWorkspaceContent(activeRole);
   const { data: snapshot, isLoading, isFetching, error, refetch } = useDashboardSnapshot(
     activeOrganization?.id,
   );
 
+  const [isMeetingOpen, setIsMeetingOpen] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [seedStepLabel, setSeedStepLabel] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const firstName = profile?.fullName?.trim().split(/\s+/)[0] || 'equipo';
+
+  async function handleSeedEnterpriseCase() {
+    if (!activeOrganization || !user) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setIsSeeding(true);
+    setSeedStepLabel('Iniciando semilla empresarial...');
+    try {
+      const res = await enterpriseSeedService.seedRealisticEnterpriseCase({
+        organizationId: activeOrganization.id,
+        userId: user.id,
+        onStep: (label) => setSeedStepLabel(label),
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['memory', 'documents'] }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'decisions'] }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'processes'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+      setActionSuccess(
+        `Caso empresarial listo: ${res.documentsCreated} documentos indexados, ${res.projectsCreated} proyectos, ${res.decisionsCreated} decisiones y ${res.processesCreated} procesos vinculados.`,
+      );
+    } catch (err) {
+      setActionError(toAppError(err).message);
+    } finally {
+      setIsSeeding(false);
+      setSeedStepLabel(null);
+    }
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -92,9 +145,20 @@ export function DashboardPage() {
             <RefreshCw className="h-3.5 w-3.5" />
             Actualizar
           </Button>
+          {canWrite && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-10 sm:h-8"
+              onClick={() => setIsMeetingOpen(true)}
+            >
+              <Mic className="h-3.5 w-3.5 text-electric" />
+              Capturar reunión
+            </Button>
+          )}
           <Link
             to="/settings"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-navy px-3 text-xs font-medium text-cloud transition-colors hover:bg-navy-soft sm:h-8"
+            className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-navy px-3 text-xs font-medium text-cloud transition-colors hover:bg-navy-soft sm:col-span-1 sm:h-8"
           >
             Configurar equipo
             <ArrowRight className="h-3.5 w-3.5" />
@@ -102,11 +166,24 @@ export function DashboardPage() {
         </div>
       </section>
 
+      {actionSuccess && <Alert variant="success">{actionSuccess}</Alert>}
+      {actionError && <Alert variant="danger">{actionError}</Alert>}
+
       {error && (
         <Alert variant="danger" title="No fue posible cargar el resumen operativo">
           {error instanceof Error ? error.message : 'Error consultando indicadores en Supabase.'}
         </Alert>
       )}
+
+      {/* Proactive Memory Risk & Gap Radar / 1-Click Seed Accelerator */}
+      <MemoryGapRadarCard
+        organizationId={activeOrganization?.id}
+        canWrite={canWrite}
+        onSeedEnterpriseCase={() => void handleSeedEnterpriseCase()}
+        isSeeding={isSeeding}
+        seedStepLabel={seedStepLabel}
+        onOpenMeetingCapture={() => setIsMeetingOpen(true)}
+      />
 
       {/* Real KPI Summary Strip (2-col Bento Grid on Mobile, 5-col on Desktop) */}
       <section aria-label="Resumen de memoria empresarial" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
@@ -533,6 +610,17 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {canWrite && activeOrganization && user && (
+        <MeetingCaptureDrawer
+          open={isMeetingOpen}
+          onClose={() => setIsMeetingOpen(false)}
+          organizationId={activeOrganization.id}
+          organizationName={activeOrganization.name}
+          userId={user.id}
+          onCompleted={(msg) => setActionSuccess(msg)}
+        />
+      )}
     </div>
   );
 }

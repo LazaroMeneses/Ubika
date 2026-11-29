@@ -6,10 +6,13 @@ import {
   History,
   MessageSquarePlus,
   MessageSquareText,
+  Mic,
+  MicOff,
   Send,
   Trash2,
   X,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -24,6 +27,7 @@ import {
 } from '@/features/assistant';
 import { useAuth } from '@/features/authentication/auth-context';
 import { useMyceliumStatus } from '@/features/memory/hooks';
+import { useVoiceDictation } from '@/hooks/useVoiceDictation';
 import type { AssistantMode } from '@/services/assistant.service';
 import { DEMO_PROMPT_PRESETS } from '@/services/demo-memory.service';
 import { cn } from '@/utils/cn';
@@ -41,12 +45,20 @@ export function AssistantPage() {
   const deleteConversationMutation = useDeleteConversationMutation();
   const sendMessageMutation = useSendAssistantMessageMutation();
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState<AssistantMode>('real');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [draftQuery, setDraftQuery] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const threadBottomRef = useRef<HTMLDivElement | null>(null);
+  const handledPromptRef = useRef<string | null>(null);
+
+  const voice = useVoiceDictation({
+    onFinalTranscript: (chunk) => {
+      setDraftQuery((prev) => (prev.trim() ? `${prev.trim()} ${chunk}` : chunk));
+    },
+  });
 
   const conversations = useMemo(
     () => conversationsQuery.data ?? [],
@@ -172,8 +184,21 @@ export function AssistantPage() {
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    voice.stopListening();
     void submitQuestion(draftQuery);
   }
+
+  useEffect(() => {
+    const incomingPrompt = searchParams.get('prompt')?.trim();
+    if (!incomingPrompt || !user || !activeOrganization) return;
+    if (handledPromptRef.current === incomingPrompt) return;
+
+    handledPromptRef.current = incomingPrompt;
+    setMode('real');
+    setSearchParams({}, { replace: true });
+    void submitQuestion(incomingPrompt, 'real');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, user, activeOrganization]);
 
   const myceliumReady = myceliumStatusQuery.data?.state === 'ready';
   const aiConfigured = Boolean(aiHealthQuery.data?.configured);
@@ -474,8 +499,36 @@ export function AssistantPage() {
                 <Alert variant="danger">{submitError}</Alert>
               </div>
             )}
+            {voice.voiceError && (
+              <div className="mb-2.5">
+                <Alert variant="warning">{voice.voiceError}</Alert>
+              </div>
+            )}
+            {voice.isListening && (
+              <div className="mb-2 rounded-xl border border-electric/30 bg-electric/5 px-3 py-1.5 text-xs text-navy">
+                <span className="font-semibold text-electric-dark">Micrófono activo: </span>
+                {voice.interimText || 'Habla para dictar tu consulta...'}
+              </div>
+            )}
 
             <form onSubmit={handleFormSubmit} className="flex items-end gap-2">
+              {voice.isSupported && (
+                <button
+                  type="button"
+                  onClick={voice.toggleListening}
+                  disabled={sendMessageMutation.isPending}
+                  aria-label={voice.isListening ? 'Detener dictado por voz' : 'Dictar consulta por voz'}
+                  title={voice.isListening ? 'Detener micrófono' : 'Hablar con UBIKA'}
+                  className={cn(
+                    'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer sm:h-12 sm:w-12',
+                    voice.isListening
+                      ? 'border-danger bg-danger/10 text-danger animate-pulse'
+                      : 'border-border-subtle bg-cloud text-ink-secondary hover:border-electric hover:text-navy',
+                  )}
+                >
+                  {voice.isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+              )}
               <textarea
                 rows={1}
                 value={draftQuery}
@@ -493,13 +546,14 @@ export function AssistantPage() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
+                    voice.stopListening();
                     void submitQuestion(draftQuery);
                   }
                 }}
                 placeholder={
                   mode === 'demo'
                     ? '[DEMO] Pregunta sobre procesos, acuerdos o proyectos...'
-                    : 'Escribe tu consulta sobre la empresa...'
+                    : 'Escribe o dicta con el micrófono tu consulta sobre la empresa...'
                 }
                 disabled={sendMessageMutation.isPending}
                 aria-label="Escribir consulta para UBIKA Assistant"

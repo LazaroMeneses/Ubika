@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Building2, LogOut, Menu, MoreHorizontal, Plus, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Building2, LogOut, Menu, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { UbikaMark } from '@/components/brand/UbikaMark';
 import { Badge } from '@/components/ui/Badge';
+import { CommandPalette } from '@/components/ui/CommandPalette';
 import { useAuth } from '@/features/authentication/auth-context';
 import { WORKSPACE_MODULES } from '@/features/manifest';
 import { useEnvironmentStatus } from '@/hooks/useEnvironmentStatus';
@@ -17,6 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,6 +32,17 @@ export function AppShell() {
     switchOrganization,
     signOut,
   } = useAuth();
+
+  useEffect(() => {
+    function handleGlobalShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', handleGlobalShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalShortcut);
+  }, []);
 
   const mobilePrimaryItems = WORKSPACE_MODULES.filter((item) => item.primaryMobile);
   const mobileSecondaryPaths = WORKSPACE_MODULES.filter((item) => !item.primaryMobile).map(
@@ -212,8 +225,22 @@ export function AppShell() {
               </span>
             </div>
 
-            {/* Right Header Indicator */}
+            {/* Right Header Indicator + Global Search Trigger */}
             <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Abrir buscador global (Ctrl+K)"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle bg-cloud text-ink-secondary transition-colors hover:border-electric hover:text-navy sm:w-auto sm:gap-2 sm:rounded-lg sm:px-3 cursor-pointer"
+              >
+                <Search className="h-3.5 w-3.5 text-electric" />
+                <span className="hidden text-xs text-ink-secondary sm:inline">
+                  Buscar memoria...
+                </span>
+                <kbd className="hidden rounded border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-muted md:inline">
+                  Ctrl K
+                </kbd>
+              </button>
               {activeRole && (
                 <Badge variant="neutral" className="font-mono text-[10px] sm:hidden">
                   {ROLE_LABELS[activeRole] ?? activeRole}
@@ -391,6 +418,12 @@ export function AppShell() {
           </div>
         </div>
       )}
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        organizationId={activeOrganization?.id}
+      />
     </div>
   );
 }
