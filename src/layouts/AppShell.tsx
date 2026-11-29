@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { UbikaMark } from '@/components/brand/UbikaMark';
 import { Badge } from '@/components/ui/Badge';
 import { CommandPalette } from '@/components/ui/CommandPalette';
+import { MemoryAlertsBell } from '@/components/ui/MemoryAlertsBell';
 import { useAuth } from '@/features/authentication/auth-context';
 import { WORKSPACE_MODULES } from '@/features/manifest';
 import { useEnvironmentStatus } from '@/hooks/useEnvironmentStatus';
@@ -241,6 +242,7 @@ export function AppShell() {
                   Ctrl K
                 </kbd>
               </button>
+              <MemoryAlertsBell organizationId={activeOrganization?.id} />
               {activeRole && (
                 <Badge variant="neutral" className="font-mono text-[10px] sm:hidden">
                   {ROLE_LABELS[activeRole] ?? activeRole}

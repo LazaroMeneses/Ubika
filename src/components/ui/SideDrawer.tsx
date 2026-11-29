@@ -1,4 +1,5 @@
 import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -68,7 +69,7 @@ export function SideDrawer({
     </>
   );
 
-  return (
+  const content = (
     <div
       className="keyboard-safe-dialog fixed inset-0 z-50 flex items-stretch justify-end"
       role="dialog"
@@ -121,4 +122,6 @@ export function SideDrawer({
       </aside>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

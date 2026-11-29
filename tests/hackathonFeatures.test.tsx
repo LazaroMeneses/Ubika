@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { CommandPalette } from '@/components/ui/CommandPalette';
+import { MemoryAlertsBell } from '@/components/ui/MemoryAlertsBell';
 import { MemoryKnowledgeGraph } from '@/features/memory/components/MemoryKnowledgeGraph';
 import { aiService } from '@/services/ai.service';
 import type { DecisionDetailItem } from '@/services/decision.service';
@@ -218,6 +219,24 @@ describe('Hackathon Differentiator Suite (Graph, Gap Radar, Meeting Capture & Ct
 
     expect(
       screen.getByText(/Preguntar a UBIKA: “Auditar proyectos Q4”/i),
+    ).toBeInTheDocument();
+  });
+
+  it('renders MemoryAlertsBell in header and opens slide-over drawer when clicked', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <MemoryAlertsBell organizationId={undefined} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const bell = screen.getByRole('button', { name: /salud y alertas de memoria empresarial/i });
+    fireEvent.click(bell);
+
+    expect(
+      screen.getByRole('dialog', { name: /Alertas y Salud de Memoria/i }),
     ).toBeInTheDocument();
   });
 });

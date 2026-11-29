@@ -12,6 +12,7 @@ import {
   MessageSquareText,
   Mic,
   RefreshCw,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -20,11 +21,7 @@ import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useAuth } from '@/features/authentication/auth-context';
-import {
-  describeActivityAction,
-  MemoryGapRadarCard,
-  useDashboardSnapshot,
-} from '@/features/dashboard';
+import { describeActivityAction, useDashboardSnapshot } from '@/features/dashboard';
 import { MeetingCaptureDrawer } from '@/features/memory';
 import { useEnvironmentStatus } from '@/hooks/useEnvironmentStatus';
 import { enterpriseSeedService } from '@/services/enterprise-seed.service';
@@ -175,15 +172,32 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      {/* Proactive Memory Risk & Gap Radar / 1-Click Seed Accelerator */}
-      <MemoryGapRadarCard
-        organizationId={activeOrganization?.id}
-        canWrite={canWrite}
-        onSeedEnterpriseCase={() => void handleSeedEnterpriseCase()}
-        isSeeding={isSeeding}
-        seedStepLabel={seedStepLabel}
-        onOpenMeetingCapture={() => setIsMeetingOpen(true)}
-      />
+      {/* Slim 1-line accelerator shown ONLY when workspace is 100% empty */}
+      {!isLoading &&
+        canWrite &&
+        snapshot &&
+        snapshot.documents.total === 0 &&
+        snapshot.totalProjects === 0 &&
+        snapshot.totalDecisions === 0 &&
+        snapshot.totalProcesses === 0 && (
+          <div className="flex flex-col gap-2.5 rounded-xl border border-electric/25 bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-ink-secondary">
+              <strong className="font-semibold text-navy">Workspace nuevo:</strong>{' '}
+              {isSeeding && seedStepLabel
+                ? seedStepLabel
+                : '¿Quieres poblar un caso corporativo realista completo con vectores en 1 clic?'}
+            </p>
+            <Button
+              size="sm"
+              className="shrink-0"
+              onClick={() => void handleSeedEnterpriseCase()}
+              isLoading={isSeeding}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Cargar caso empresarial
+            </Button>
+          </div>
+        )}
 
       {/* Real KPI Summary Strip (2-col Bento Grid on Mobile, 5-col on Desktop) */}
       <section aria-label="Resumen de memoria empresarial" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
