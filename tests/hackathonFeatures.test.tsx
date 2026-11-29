@@ -7,7 +7,11 @@ import { CommandPalette } from '@/components/ui/CommandPalette';
 import { MemoryAlertsBell } from '@/components/ui/MemoryAlertsBell';
 import type { AuthContextValue } from '@/features/authentication/auth-context';
 import { MemoryKnowledgeGraph } from '@/features/memory/components/MemoryKnowledgeGraph';
-import { MeetingsPage } from '@/pages/MeetingsPage';
+import {
+  buildPublicMeetingShareUrl,
+  MeetingsPage,
+  parseMeetingRoomInput,
+} from '@/pages/MeetingsPage';
 import { aiService } from '@/services/ai.service';
 import type { DecisionDetailItem } from '@/services/decision.service';
 import type { OrganizationDocumentItem } from '@/services/document.service';
@@ -212,7 +216,7 @@ describe('Hackathon Differentiator Suite (Graph, Gap Radar, Meeting Capture & Ct
     render(
       <QueryClientProvider client={qc}>
         <MemoryRouter>
-          <CommandPalette open onClose={() => {}} organizationId={undefined} />
+          <CommandPalette open onClose={() => { }} organizationId={undefined} />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -278,10 +282,10 @@ describe('Hackathon Differentiator Suite (Graph, Gap Radar, Meeting Capture & Ct
       activeRole: 'owner',
       needsOnboarding: false,
       contextError: null,
-      refreshWorkspaceContext: async () => {},
-      switchOrganization: async () => {},
-      signOut: async () => {},
-      clearPasswordRecovery: () => {},
+      refreshWorkspaceContext: async () => { },
+      switchOrganization: async () => { },
+      signOut: async () => { },
+      clearPasswordRecovery: () => { },
     } satisfies AuthContextValue;
 
     render(
@@ -307,5 +311,24 @@ describe('Hackathon Differentiator Suite (Graph, Gap Radar, Meeting Capture & Ct
     expect(
       screen.getByRole('button', { name: /Guardar Acta Indexada y Vincular Todo en UBIKA/i }),
     ).toBeInTheDocument();
+  });
+
+  it('never leaks localhost when sharing meeting URLs from Android APK and parses full links or codes', () => {
+    const androidShareUrl = buildPublicMeetingShareUrl('comite-q4-ab12', 'Comité Q4', {
+      protocol: 'https:',
+      hostname: 'localhost',
+      origin: 'https://localhost',
+    });
+
+    expect(androidShareUrl).not.toContain('localhost');
+    expect(androidShareUrl).toContain('/meetings?room=comite-q4-ab12');
+
+    expect(parseMeetingRoomInput(androidShareUrl)).toEqual({
+      slug: 'comite-q4-ab12',
+      title: 'Comité Q4',
+    });
+    expect(parseMeetingRoomInput('comite-q4-ab12')).toEqual({
+      slug: 'comite-q4-ab12',
+    });
   });
 });

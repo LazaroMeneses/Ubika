@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BookOpenCheck,
@@ -41,12 +42,62 @@ import { documentService } from '@/services/document.service';
 import { processService } from '@/services/process.service';
 import { projectService } from '@/services/project.service';
 import { cn } from '@/utils/cn';
+import { appEnv } from '@/utils/env';
 import { toAppError } from '@/utils/errors';
 import {
   canWriteWorkspaceContent,
   formatRelativeTime,
   ROLE_LABELS,
 } from '@/utils/format';
+
+/**
+ * Resolves the public production URL when sharing a meeting link so Capacitor Android
+ * (`https://localhost`) and local dev (`http://localhost:5173`) never leak `localhost` links.
+ */
+export function buildPublicMeetingShareUrl(
+  roomSlug: string,
+  roomTitle: string,
+  currentLocation?: { protocol: string; hostname: string; origin: string },
+): string {
+  const fallbackBase = (appEnv.appUrl || 'https://ubika-nine.vercel.app').replace(/\/+$/, '');
+  const loc =
+    currentLocation ??
+    (typeof window !== 'undefined' ? window.location : undefined);
+
+  let baseOrigin = fallbackBase;
+  if (loc) {
+    const isLocalOrNative =
+      Capacitor.isNativePlatform() ||
+      loc.protocol === 'capacitor:' ||
+      loc.hostname === 'localhost' ||
+      loc.hostname === '127.0.0.1';
+    baseOrigin = isLocalOrNative ? fallbackBase : loc.origin.replace(/\/+$/, '');
+  }
+
+  return `${baseOrigin}/meetings?room=${encodeURIComponent(roomSlug)}&title=${encodeURIComponent(roomTitle)}`;
+}
+
+export function parseMeetingRoomInput(raw: string): { slug: string; title?: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  try {
+    if (trimmed.includes('room=')) {
+      const url = new URL(trimmed.startsWith('http') ? trimmed : `https://ubika.local/${trimmed.replace(/^\/+/, '')}`);
+      const slug = url.searchParams.get('room')?.trim();
+      const title = url.searchParams.get('title')?.trim() || undefined;
+      if (slug) return { slug, title };
+    }
+  } catch {
+    // Fallback to raw room code
+  }
+
+  const cleanSlug = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleanSlug.length >= 3 ? { slug: cleanSlug } : null;
+}
 
 function createRoomSlug(title: string): string {
   const clean = title
@@ -92,7 +143,6 @@ function getInitials(name: string): string {
 
 function MediaStreamVideo({
   stream,
-  muted = false,
   mirror = false,
 }: {
   stream: MediaStream | null;
@@ -103,10 +153,12 @@ function MediaStreamVideo({
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
-    if (el.srcObject !== stream) {
-      el.srcObject = stream;
-    }
+    if (!el || !stream) return;
+    const videoOnlyStream = new MediaStream(stream.getVideoTracks());
+    el.srcObject = videoOnlyStream;
+    void el.play().catch(() => {
+      // Autoplay handled via muted video element
+    });
   }, [stream]);
 
   if (!stream || stream.getVideoTracks().length === 0) return null;
@@ -116,13 +168,33 @@ function MediaStreamVideo({
       ref={videoRef}
       autoPlay
       playsInline
-      muted={muted}
+      muted
+      onLoadedMetadata={(e) => {
+        void e.currentTarget.play().catch(() => { });
+      }}
       className={cn(
         'h-full w-full object-cover',
         mirror && '-scale-x-100',
       )}
     />
   );
+}
+
+function RemoteParticipantAudio({ stream }: { stream: MediaStream | null }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || !stream) return;
+    const audioTracks = stream.getAudioTracks();
+    if (audioTracks.length === 0) return;
+    el.srcObject = new MediaStream(audioTracks);
+    void el.play().catch(() => { });
+  }, [stream]);
+
+  if (!stream || stream.getAudioTracks().length === 0) return null;
+
+  return <audio ref={audioRef} autoPlay playsInline className="hidden" />;
 }
 
 export function MeetingsPage() {
@@ -146,6 +218,7 @@ export function MeetingsPage() {
   });
 
   const [newTitle, setNewTitle] = useState('Comité Estratégico Semanal');
+  const [joinLinkInput, setJoinLinkInput] = useState('');
   const [startWithVideo, setStartWithVideo] = useState(true);
   const [captionsEnabled, setCaptionsEnabled] = useState(true);
   const [sideTab, setSideTab] = useState<'transcript' | 'notes'>('transcript');
@@ -216,13 +289,28 @@ export function MeetingsPage() {
 
   async function handleCopyInviteLink() {
     if (!room.roomSlug || typeof window === 'undefined') return;
-    const url = `${window.location.origin}/meetings?room=${encodeURIComponent(room.roomSlug)}&title=${encodeURIComponent(room.roomTitle)}`;
+    const url = buildPublicMeetingShareUrl(room.roomSlug, room.roomTitle);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2200);
+      window.setTimeout(() => setCopiedLink(false), 2400);
     } catch {
       // Ignore clipboard failures
+    }
+
+    if (
+      Capacitor.isNativePlatform() &&
+      typeof navigator.share === 'function'
+    ) {
+      try {
+        await navigator.share({
+          title: `Sala en vivo UBIKA: ${room.roomTitle}`,
+          text: `Únete a nuestra reunión en UBIKA (${room.roomTitle}):`,
+          url,
+        });
+      } catch {
+        // User dismissed share sheet; clipboard already copied
+      }
     }
   }
 
@@ -499,13 +587,16 @@ export function MeetingsPage() {
               {/* Remote Participant Tiles */}
               {remoteParticipants.map((peer) => {
                 const remoteStream = room.remoteStreams[peer.peerId] ?? null;
+                const videoTrack = remoteStream?.getVideoTracks()[0];
                 const hasVideo =
-                  peer.videoEnabled && Boolean(remoteStream?.getVideoTracks().length);
+                  peer.videoEnabled &&
+                  Boolean(videoTrack && videoTrack.readyState === 'live');
                 return (
                   <div
                     key={peer.peerId}
                     className="relative flex min-h-[220px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31]"
                   >
+                    <RemoteParticipantAudio stream={remoteStream} />
                     {hasVideo ? (
                       <MediaStreamVideo stream={remoteStream} />
                     ) : (
@@ -513,7 +604,9 @@ export function MeetingsPage() {
                         <div className="flex h-16 w-16 items-center justify-center rounded-full border border-mint/40 bg-mint/20 font-sans text-lg font-bold text-white">
                           {getInitials(peer.fullName)}
                         </div>
-                        <span className="text-xs text-slate-300">{peer.roleLabel}</span>
+                        <span className="text-xs text-slate-300">
+                          {peer.videoEnabled ? 'Conectando cámara...' : peer.roleLabel}
+                        </span>
                       </div>
                     )}
 
@@ -1095,6 +1188,43 @@ export function MeetingsPage() {
               <Video className="h-4 w-4" />
               Abrir sala en vivo ahora
             </Button>
+
+            {/* Join via shared link or code (handy on Android APK) */}
+            <div className="border-t border-border-subtle pt-3.5 space-y-2">
+              <p className="text-xs font-semibold text-navy">
+                ¿Te compartieron un enlace o código de sala?
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const parsed = parseMeetingRoomInput(joinLinkInput);
+                  if (!parsed) return;
+                  setJoinLinkInput('');
+                  void room.joinRoom({
+                    slug: parsed.slug,
+                    title: parsed.title || 'Sala Ejecutiva UBIKA',
+                    startWithVideo,
+                  });
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={joinLinkInput}
+                  onChange={(e) => setJoinLinkInput(e.target.value)}
+                  placeholder="Pega enlace o código de sala..."
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-border-subtle bg-cloud px-3 text-xs text-navy placeholder:text-neutral-gray focus:border-electric focus:outline-none"
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!parseMeetingRoomInput(joinLinkInput)}
+                >
+                  Entrar
+                </Button>
+              </form>
+            </div>
           </CardContent>
         </Card>
 
