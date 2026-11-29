@@ -7,6 +7,7 @@ import { CommandPalette } from '@/components/ui/CommandPalette';
 import { MemoryAlertsBell } from '@/components/ui/MemoryAlertsBell';
 import { useAuth } from '@/features/authentication/auth-context';
 import { WORKSPACE_MODULES } from '@/features/manifest';
+import { useOrganizationMeetingLobby } from '@/features/meetings/useLiveMeetingRoom';
 import { useEnvironmentStatus } from '@/hooks/useEnvironmentStatus';
 import { cn } from '@/utils/cn';
 
@@ -33,6 +34,7 @@ export function AppShell() {
     switchOrganization,
     signOut,
   } = useAuth();
+  const { activeRooms } = useOrganizationMeetingLobby(activeOrganization?.id);
 
   useEffect(() => {
     function handleGlobalShortcut(event: KeyboardEvent) {
@@ -139,7 +141,13 @@ export function AppShell() {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.id === 'meetings' && activeRooms.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-mint/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-mint-dark">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint" />
+                    {activeRooms.length}
+                  </span>
+                )}
               </NavLink>
             );
           })}

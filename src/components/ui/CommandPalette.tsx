@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Video,
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -76,6 +77,17 @@ export function CommandPalette({ open, onClose, organizationId }: CommandPalette
     }
 
     const quickNav: PaletteItem[] = [
+      {
+        id: 'nav-meetings',
+        group: 'Navegación rápida',
+        title: 'Ir a Sala de Reuniones en Vivo',
+        subtitle: 'Videollamadas del equipo con transcripción y resumen automático IA',
+        icon: <Video className="h-4 w-4 text-mint-dark" />,
+        onSelect: () => {
+          navigate('/meetings');
+          onClose();
+        },
+      },
       {
         id: 'nav-graph',
         group: 'Navegación rápida',

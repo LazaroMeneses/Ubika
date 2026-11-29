@@ -8,6 +8,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { AssistantPage } from '@/pages/AssistantPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DecisionsPage } from '@/pages/DecisionsPage';
+import { MeetingsPage } from '@/pages/MeetingsPage';
 import { MemoryPage } from '@/pages/MemoryPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { ProcessesPage } from '@/pages/ProcessesPage';
@@ -42,6 +43,7 @@ export function AppRoutes() {
           <Route index element={<DashboardPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="assistant" element={<AssistantPage />} />
+          <Route path="meetings" element={<MeetingsPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="decisions" element={<DecisionsPage />} />
           <Route path="processes" element={<ProcessesPage />} />

@@ -2,9 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { AppProviders } from '@/app/providers';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { MemoryAlertsBell } from '@/components/ui/MemoryAlertsBell';
+import type { AuthContextValue } from '@/features/authentication/auth-context';
 import { MemoryKnowledgeGraph } from '@/features/memory/components/MemoryKnowledgeGraph';
+import { MeetingsPage } from '@/pages/MeetingsPage';
 import { aiService } from '@/services/ai.service';
 import type { DecisionDetailItem } from '@/services/decision.service';
 import type { OrganizationDocumentItem } from '@/services/document.service';
@@ -237,6 +240,72 @@ describe('Hackathon Differentiator Suite (Graph, Gap Radar, Meeting Capture & Ct
 
     expect(
       screen.getByRole('dialog', { name: /Alertas y Salud de Memoria/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('launches a live meeting room, records transcript lines, and generates AI summary on end call', async () => {
+    const authMock = {
+      isConfigured: false,
+      isLoading: false,
+      isPasswordRecovery: false,
+      session: null,
+      user: { id: 'user-1', email: 'ana@ubika.app' } as AuthContextValue['user'],
+      profile: {
+        id: 'user-1',
+        fullName: 'Ana Gómez',
+        email: 'ana@ubika.app',
+        avatarUrl: null,
+        jobTitle: 'CEO',
+        department: 'Dirección',
+        onboardingCompleted: true,
+        defaultOrganizationId: 'org-1',
+        createdAt: '2026-11-28T00:00:00Z',
+        updatedAt: '2026-11-28T00:00:00Z',
+      },
+      memberships: [],
+      activeMembership: null,
+      activeOrganization: {
+        id: 'org-1',
+        name: 'Ubika Corp',
+        slug: 'ubika-corp',
+        companySize: '11-50',
+        industry: 'SaaS',
+        onboardingMetadata: {},
+        createdBy: 'user-1',
+        createdAt: '2026-11-28T00:00:00Z',
+        updatedAt: '2026-11-28T00:00:00Z',
+      },
+      activeRole: 'owner',
+      needsOnboarding: false,
+      contextError: null,
+      refreshWorkspaceContext: async () => {},
+      switchOrganization: async () => {},
+      signOut: async () => {},
+      clearPasswordRecovery: () => {},
+    } satisfies AuthContextValue;
+
+    render(
+      <AppProviders authOverride={authMock}>
+        <MemoryRouter>
+          <MeetingsPage />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+
+    // Phase 1: Lobby -> Open live room
+    fireEvent.click(screen.getByRole('button', { name: /Abrir sala en vivo ahora/i }));
+
+    // Phase 2: In Call -> Insert demo transcript & finish with AI
+    expect(await screen.findByText(/EN VIVO ·/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Insertar diálogo de ejemplo/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar y resumir con IA/i }));
+
+    // Phase 3: Post-Meeting AI Summary screen
+    expect(
+      await screen.findByRole('heading', { name: /Resumen y apuntes generados por IA/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Guardar Acta Indexada y Vincular Todo en UBIKA/i }),
     ).toBeInTheDocument();
   });
 });

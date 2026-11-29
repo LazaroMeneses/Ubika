@@ -7,6 +7,7 @@ import {
   Library,
   MessageSquareText,
   Settings,
+  Video,
 } from 'lucide-react';
 
 export interface WorkspaceModuleSpec {
@@ -14,6 +15,7 @@ export interface WorkspaceModuleSpec {
     | 'dashboard'
     | 'memory'
     | 'assistant'
+    | 'meetings'
     | 'projects'
     | 'decisions'
     | 'processes'
@@ -75,6 +77,22 @@ export const WORKSPACE_MODULES: readonly WorkspaceModuleSpec[] = [
       'Recuperación híbrida multi-tenant (Supabase FTS + pgvector)',
       'Adaptador desacoplado para Mycelium services/memory-api vía Edge Function proxy',
       'Modo Demostración separado y etiquetado para los 3 escenarios clave',
+    ],
+  },
+  {
+    id: 'meetings',
+    label: 'Reuniones',
+    shortLabel: 'Reuniones',
+    path: '/meetings',
+    icon: Video,
+    primaryMobile: false,
+    targetStage: 10,
+    summary:
+      'Salas de videollamada y voz en vivo dentro de UBIKA con transcripción atribuida por hablante y generación automática de actas, decisiones y proyectos con IA.',
+    deliverables: [
+      'Videollamadas WebRTC P2P multi-participante señalizadas con Supabase Realtime',
+      'Transcripción en vivo en español y apuntes sincronizados en tiempo real',
+      'Síntesis automática post-reunión con Gemini e indexación directa en Memory',
     ],
   },
   {

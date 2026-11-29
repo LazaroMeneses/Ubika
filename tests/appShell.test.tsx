@@ -169,12 +169,13 @@ describe('UBIKA Route Protection & AppShell', () => {
     expect(screen.getByText(/creó el espacio de la organización/i)).toBeInTheDocument();
   });
 
-  it('renders live Workspace navigation links across all 7 operational modules', async () => {
+  it('renders live Workspace navigation links across all 8 operational modules', async () => {
     renderAt('/', createAuthState());
 
     expect(await screen.findByText(/Documentos internos UBIKA/i)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Memory/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /UBIKA Assistant/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Reuniones/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Projects/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Decisions/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Processes/i }).length).toBeGreaterThan(0);
