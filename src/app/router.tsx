@@ -8,6 +8,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { AssistantPage } from '@/pages/AssistantPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DecisionsPage } from '@/pages/DecisionsPage';
+import { GuestMeetingPage } from '@/pages/GuestMeetingPage';
 import { MeetingsPage } from '@/pages/MeetingsPage';
 import { MemoryPage } from '@/pages/MemoryPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
@@ -31,6 +32,9 @@ export function AppRoutes() {
 
       {/* Password Recovery completion route */}
       <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
+
+      {/* Public Guest Meeting Portal (Wait Room + Host Admission, no registration required) */}
+      <Route path="/meet/:roomSlug" element={<GuestMeetingPage />} />
 
       {/* Authenticated Enterprise Onboarding Route */}
       <Route element={<OnboardingRoute />}>

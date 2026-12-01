@@ -28,6 +28,16 @@ export interface MeetingTranscriptEntry {
   createdAt: string;
 }
 
+export interface KnockRequest {
+  peerId: string;
+  fullName: string;
+  roleLabel: string;
+  isGuest: boolean;
+  requestedAt: string;
+}
+
+export type KnockStatus = 'idle' | 'waiting' | 'admitted' | 'rejected';
+
 interface SignalPayload {
   fromPeerId: string;
   toPeerId: string;
@@ -153,6 +163,11 @@ export function useLiveMeetingRoom({
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   const [transcript, setTranscript] = useState<MeetingTranscriptEntry[]>([]);
   const [sharedNotes, setSharedNotes] = useState('');
+  const [knockStatus, setKnockStatus] = useState<KnockStatus>('idle');
+  const [knockRequests, setKnockRequests] = useState<KnockRequest[]>([]);
+
+  const knockChannelRef = useRef<RealtimeChannel | null>(null);
+  const knockRepeatRef = useRef<number | null>(null);
 
   const roomChannelRef = useRef<RealtimeChannel | null>(null);
   const lobbyChannelRef = useRef<RealtimeChannel | null>(null);
@@ -182,6 +197,20 @@ export function useLiveMeetingRoom({
 
   const cleanupAllPeersAndMedia = useCallback(() => {
     isSubscribedRef.current = false;
+    if (knockRepeatRef.current !== null) {
+      window.clearInterval(knockRepeatRef.current);
+      knockRepeatRef.current = null;
+    }
+    if (knockChannelRef.current && isSupabaseConfigured()) {
+      try {
+        const supabase = getSupabaseClient();
+        void supabase.removeChannel(knockChannelRef.current);
+      } catch {
+        // Ignore
+      }
+      knockChannelRef.current = null;
+    }
+    setKnockRequests([]);
 
     for (const pc of peerConnectionsRef.current.values()) {
       try {
@@ -578,6 +607,13 @@ export function useLiveMeetingRoom({
             }
           })();
         })
+        .on('broadcast', { event: 'knock-request' }, ({ payload }) => {
+          const req = payload as KnockRequest;
+          if (!req?.peerId || req.peerId === myPeerId) return;
+          setKnockRequests((prev) =>
+            prev.some((item) => item.peerId === req.peerId) ? prev : [...prev, req],
+          );
+        })
         .on('broadcast', { event: 'transcript-entry' }, ({ payload }) => {
           const entry = payload as MeetingTranscriptEntry;
           if (!entry?.id) return;
@@ -813,9 +849,104 @@ export function useLiveMeetingRoom({
     [myPeerId, sendRoomBroadcast],
   );
 
+  const admitParticipant = useCallback(
+    (peerId: string) => {
+      sendRoomBroadcast('knock-decision', { toPeerId: peerId, decision: 'admitted' });
+      setKnockRequests((prev) => prev.filter((r) => r.peerId !== peerId));
+    },
+    [sendRoomBroadcast],
+  );
+
+  const rejectParticipant = useCallback(
+    (peerId: string) => {
+      sendRoomBroadcast('knock-decision', { toPeerId: peerId, decision: 'rejected' });
+      setKnockRequests((prev) => prev.filter((r) => r.peerId !== peerId));
+    },
+    [sendRoomBroadcast],
+  );
+
+  const cancelKnock = useCallback(() => {
+    cleanupAllPeersAndMedia();
+    setKnockStatus('idle');
+  }, [cleanupAllPeersAndMedia]);
+
+  const requestJoinRoom = useCallback(
+    (input: {
+      slug: string;
+      title: string;
+      startWithVideo?: boolean;
+      guestName?: string;
+      isGuest?: boolean;
+    }) => {
+      if (!organizationId) return;
+      cleanupAllPeersAndMedia();
+      setRoomSlug(input.slug);
+      setRoomTitle(input.title);
+      setKnockStatus('waiting');
+
+      if (!isSupabaseConfigured()) {
+        setKnockStatus('admitted');
+        void joinRoom({ slug: input.slug, title: input.title, startWithVideo: input.startWithVideo });
+        return;
+      }
+
+      const supabase = getSupabaseClient();
+      const channel = supabase.channel(`ubika-room:${organizationId}:${input.slug}`, {
+        config: { broadcast: { self: false, ack: false } },
+      });
+      knockChannelRef.current = channel;
+
+      const sendKnock = () => {
+        void channel.send({
+          type: 'broadcast',
+          event: 'knock-request',
+          payload: {
+            peerId: myPeerId,
+            fullName: input.guestName?.trim() || fullName,
+            roleLabel: input.isGuest ? 'Invitado externo' : roleLabel,
+            isGuest: Boolean(input.isGuest),
+            requestedAt: new Date().toISOString(),
+          } satisfies KnockRequest,
+        });
+      };
+
+      channel
+        .on('broadcast', { event: 'knock-decision' }, ({ payload }) => {
+          const data = payload as { toPeerId?: string; decision?: 'admitted' | 'rejected' };
+          if (!data || data.toPeerId !== myPeerId) return;
+
+          if (knockRepeatRef.current !== null) {
+            window.clearInterval(knockRepeatRef.current);
+            knockRepeatRef.current = null;
+          }
+          void supabase.removeChannel(channel);
+          knockChannelRef.current = null;
+
+          if (data.decision === 'admitted') {
+            setKnockStatus('admitted');
+            void joinRoom({
+              slug: input.slug,
+              title: input.title,
+              startWithVideo: input.startWithVideo,
+            });
+          } else {
+            setKnockStatus('rejected');
+          }
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            sendKnock();
+            knockRepeatRef.current = window.setInterval(sendKnock, 3000);
+          }
+        });
+    },
+    [cleanupAllPeersAndMedia, fullName, joinRoom, myPeerId, organizationId, roleLabel],
+  );
+
   const leaveRoom = useCallback(() => {
     cleanupAllPeersAndMedia();
     setInCall(false);
+    setKnockStatus('idle');
   }, [cleanupAllPeersAndMedia]);
 
   useEffect(() => {
@@ -839,7 +970,13 @@ export function useLiveMeetingRoom({
     isScreenSharing,
     transcript,
     sharedNotes,
+    knockStatus,
+    knockRequests,
     joinRoom,
+    requestJoinRoom,
+    cancelKnock,
+    admitParticipant,
+    rejectParticipant,
     leaveRoom,
     toggleAudio,
     toggleVideo,

@@ -289,7 +289,16 @@ export function MeetingsPage() {
 
   async function handleCopyInviteLink() {
     if (!room.roomSlug || typeof window === 'undefined') return;
-    const url = buildPublicMeetingShareUrl(room.roomSlug, room.roomTitle);
+    const baseUrl = buildPublicMeetingShareUrl(
+      room.roomSlug,
+      room.roomTitle,
+      window.location,
+    );
+    const urlObj = new URL(baseUrl);
+    if (activeOrganization?.id) {
+      urlObj.searchParams.set('org', activeOrganization.id);
+    }
+    const url = urlObj.toString();
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
@@ -545,21 +554,55 @@ export function MeetingsPage() {
         {room.mediaError && <Alert variant="warning">{room.mediaError}</Alert>}
         {voice.voiceError && <Alert variant="warning">{voice.voiceError}</Alert>}
 
+        {/* Host Admission Queue (Accept / Reject incoming members & external guests) */}
+        {room.knockRequests.length > 0 && (
+          <div className="space-y-2">
+            {room.knockRequests.map((req) => (
+              <div
+                key={req.peerId}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-electric/40 bg-electric/10 px-4 py-3 shadow-sm"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-navy sm:text-sm">
+                    <span className="text-electric-dark">{req.fullName}</span> quiere unirse a la
+                    llamada
+                  </p>
+                  <p className="font-mono text-[11px] text-ink-secondary">
+                    {req.isGuest ? 'Invitado externo (sin cuenta)' : req.roleLabel}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => room.rejectParticipant(req.peerId)}
+                  >
+                    Rechazar
+                  </Button>
+                  <Button size="sm" onClick={() => room.admitParticipant(req.peerId)}>
+                    Aceptar
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Main Split: Cinema Video Stage + Live AI Transcript & Shared Notes */}
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
           {/* Left: Video Grid + Control Dock */}
           <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-navy/20 bg-[#0B1220] p-2 sm:p-4 lg:col-span-8">
             <div
               className={cn(
-                'grid flex-1 gap-1.5 sm:min-h-[410px] sm:gap-3',
+                'grid flex-1 gap-1.5 sm:min-h-[300px] sm:gap-3',
                 totalTiles === 1 ? 'grid-cols-1' : 'grid-cols-2',
               )}
             >
               {/* Local Participant Tile */}
               <div
                 className={cn(
-                  'relative flex items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31] sm:h-auto sm:min-h-[220px]',
-                  totalTiles === 1 ? 'h-[150px]' : 'h-[112px]',
+                  'relative flex items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31] sm:min-h-[190px]',
+                  totalTiles === 1 ? 'h-[150px] sm:h-[300px]' : 'h-[112px] sm:h-[220px]',
                 )}
               >
                 {room.videoEnabled && room.localStream?.getVideoTracks().length ? (
@@ -751,7 +794,7 @@ export function MeetingsPage() {
           </div>
 
           {/* Right: Live Transcript & Shared Notes */}
-          <Card className="flex h-[480px] flex-col overflow-hidden lg:col-span-4 lg:h-auto">
+          <Card className="flex h-[480px] flex-col overflow-hidden lg:col-span-4 lg:h-[400px]">
             <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-border-subtle bg-cloud p-1.5">
               <button
                 type="button"
@@ -1068,6 +1111,48 @@ export function MeetingsPage() {
   }
 
   // ============================================================================
+  // WAITING ROOM / REJECTED STATE FOR INTERNAL MEMBERS
+  // ============================================================================
+  if (room.knockStatus === 'waiting' || room.knockStatus === 'rejected') {
+    return (
+      <div className="mx-auto max-w-md py-12">
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+            {room.knockStatus === 'waiting' ? (
+              <>
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-electric/10 text-electric">
+                  <Video className="h-6 w-6 animate-pulse" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-sans text-lg font-bold text-navy">{room.roomTitle}</h2>
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    Esperando a que el anfitrión acepte tu ingreso a la llamada...
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={room.cancelKnock}>
+                  Cancelar solicitud
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <h2 className="font-sans text-lg font-bold text-navy">Acceso no admitido</h2>
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    El anfitrión no admitió tu ingreso a esta reunión.
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={room.cancelKnock}>
+                  Volver a Reuniones
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // ============================================================================
   // PHASE 1: MEETINGS LOBBY & PAST MINUTES
   // ============================================================================
   return (
@@ -1130,7 +1215,7 @@ export function MeetingsPage() {
                   <Button
                     size="sm"
                     onClick={() =>
-                      void room.joinRoom({
+                      room.requestJoinRoom({
                         slug: r.roomSlug,
                         title: r.roomTitle,
                         startWithVideo,
@@ -1138,7 +1223,7 @@ export function MeetingsPage() {
                     }
                   >
                     <Video className="h-3.5 w-3.5" />
-                    Unirse
+                    Solicitar unirse
                   </Button>
                 </CardContent>
               </Card>
@@ -1217,7 +1302,7 @@ export function MeetingsPage() {
                   const parsed = parseMeetingRoomInput(joinLinkInput);
                   if (!parsed) return;
                   setJoinLinkInput('');
-                  void room.joinRoom({
+                  room.requestJoinRoom({
                     slug: parsed.slug,
                     title: parsed.title || 'Sala Ejecutiva UBIKA',
                     startWithVideo,
