@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import {
   OnboardingRoute,
+  ProfilesRoute,
   ProtectedRoute,
   PublicOnlyRoute,
 } from '@/features/authentication/RouteGuards';
@@ -13,6 +14,7 @@ import { MeetingsPage } from '@/pages/MeetingsPage';
 import { MemoryPage } from '@/pages/MemoryPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { ProcessesPage } from '@/pages/ProcessesPage';
+import { ProfilesPage } from '@/pages/ProfilesPage';
 import { ProjectsPage } from '@/pages/ProjectsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
@@ -39,6 +41,11 @@ export function AppRoutes() {
       {/* Authenticated Enterprise Onboarding Route */}
       <Route element={<OnboardingRoute />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
+      </Route>
+
+      {/* Vercel-style Profile / Organization Selector */}
+      <Route element={<ProfilesRoute />}>
+        <Route path="/profiles" element={<ProfilesPage />} />
       </Route>
 
       {/* Protected Multi-Tenant Workspace (All 7 core modules active) */}

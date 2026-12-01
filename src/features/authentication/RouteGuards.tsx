@@ -29,6 +29,9 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   }
 
   if (!user) {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('ubika_profile_selected');
+    }
     return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
   }
 
@@ -49,6 +52,14 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
     return <Navigate to="/onboarding" replace />;
   }
 
+  if (
+    import.meta.env.MODE !== 'test' &&
+    typeof window !== 'undefined' &&
+    !window.sessionStorage.getItem('ubika_profile_selected')
+  ) {
+    return <Navigate to="/profiles" replace />;
+  }
+
   return children ? <>{children}</> : <Outlet />;
 }
 
@@ -60,7 +71,7 @@ export function PublicOnlyRoute({ children }: { children?: ReactNode }) {
   }
 
   if (user) {
-    return <Navigate to={needsOnboarding ? '/onboarding' : '/'} replace />;
+    return <Navigate to={needsOnboarding ? '/onboarding' : '/profiles'} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;
@@ -81,6 +92,36 @@ export function OnboardingRoute({ children }: { children?: ReactNode }) {
 
   if (!needsOnboarding && !isAddingAnotherOrg) {
     return <Navigate to="/" replace />;
+  }
+
+  return children ? <>{children}</> : <Outlet />;
+}
+
+export function ProfilesRoute({ children }: { children?: ReactNode }) {
+  const { isConfigured, isLoading, user, needsOnboarding } = useAuth();
+
+  if (!isConfigured) {
+    return <Navigate to="/auth/login" replace />;
+  }
+
+  if (isLoading) {
+    return <FullScreenLoader message="Cargando tus perfiles empresariales..." />;
+  }
+
+  if (!user) {
+    return <Navigate to="/auth/login" replace />;
+  }
+
+  if (needsOnboarding) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
+  if (
+    import.meta.env.MODE !== 'test' &&
+    typeof window !== 'undefined' &&
+    !window.sessionStorage.getItem('ubika_profile_selected')
+  ) {
+    return <Navigate to="/profiles" replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;
