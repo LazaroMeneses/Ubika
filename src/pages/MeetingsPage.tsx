@@ -237,8 +237,10 @@ export function MeetingsPage() {
   const [selectedProjects, setSelectedProjects] = useState<Record<number, boolean>>({});
   const [selectedProcesses, setSelectedProcesses] = useState<Record<number, boolean>>({});
 
-  // Live speaker-attributed dictation while inside call
+  // Live speaker-attributed dictation while inside call (with autoRestart on silence)
+  const shouldTranscribe = room.inCall && captionsEnabled && room.audioEnabled;
   const voice = useVoiceDictation({
+    autoRestart: shouldTranscribe,
     onFinalTranscript: (spoken) => {
       if (room.inCall && captionsEnabled) {
         room.appendTranscriptLine(spoken);
@@ -248,15 +250,13 @@ export function MeetingsPage() {
 
   // Sync voice recognition automatically when entering/leaving call or toggling captions/mic
   useEffect(() => {
-    if (room.inCall && captionsEnabled && room.audioEnabled && voice.isSupported) {
-      if (!voice.isListening) {
-        voice.toggleListening();
-      }
-    } else if (voice.isListening) {
+    if (shouldTranscribe && voice.isSupported) {
+      voice.startListening();
+    } else {
       voice.stopListening();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room.inCall, captionsEnabled, room.audioEnabled]);
+  }, [shouldTranscribe, voice.isSupported]);
 
   // Live timer tick during active call
   useEffect(() => {
@@ -319,6 +319,15 @@ export function MeetingsPage() {
 
     const capturedTitle = room.roomTitle || 'Reunión Ejecutiva';
     const capturedTranscript = [...room.transcript];
+    if (voice.interimText.trim()) {
+      capturedTranscript.push({
+        id: `interim-${Date.now()}`,
+        peerId: room.myPeerId,
+        speakerName: fullName,
+        text: voice.interimText.trim(),
+        createdAt: new Date().toISOString(),
+      });
+    }
     const capturedNotes = room.sharedNotes.trim();
     const participantNames = Array.from(
       new Set([fullName, ...room.participants.map((p) => p.fullName)]),
@@ -534,19 +543,25 @@ export function MeetingsPage() {
         </header>
 
         {room.mediaError && <Alert variant="warning">{room.mediaError}</Alert>}
+        {voice.voiceError && <Alert variant="warning">{voice.voiceError}</Alert>}
 
         {/* Main Split: Cinema Video Stage + Live AI Transcript & Shared Notes */}
         <div className="grid gap-4 lg:grid-cols-12">
           {/* Left: Video Grid + Control Dock */}
-          <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-navy/20 bg-[#0B1220] p-3 sm:p-4 lg:col-span-8">
+          <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-navy/20 bg-[#0B1220] p-2 sm:p-4 lg:col-span-8">
             <div
               className={cn(
-                'grid min-h-[300px] flex-1 gap-3 sm:min-h-[410px]',
-                totalTiles === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2',
+                'grid flex-1 gap-1.5 sm:min-h-[410px] sm:gap-3',
+                totalTiles === 1 ? 'grid-cols-1' : 'grid-cols-2',
               )}
             >
               {/* Local Participant Tile */}
-              <div className="relative flex min-h-[220px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31]">
+              <div
+                className={cn(
+                  'relative flex items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31] sm:h-auto sm:min-h-[220px]',
+                  totalTiles === 1 ? 'h-[150px]' : 'h-[112px]',
+                )}
+              >
                 {room.videoEnabled && room.localStream?.getVideoTracks().length ? (
                   <MediaStreamVideo
                     stream={room.localStream}
@@ -554,31 +569,33 @@ export function MeetingsPage() {
                     mirror={!room.isScreenSharing}
                   />
                 ) : (
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full border border-electric/40 bg-electric/20 font-sans text-lg font-bold text-white">
+                  <div className="flex flex-col items-center gap-1 sm:gap-2">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full border border-electric/40 bg-electric/20 font-sans text-xs font-bold text-white sm:h-16 sm:w-16 sm:text-lg">
                       {getInitials(fullName)}
                     </div>
-                    <span className="text-xs text-slate-300">Cámara desactivada</span>
+                    <span className="text-[10px] text-slate-300 sm:text-xs">Cámara off</span>
                   </div>
                 )}
 
-                <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                    {fullName} (Tú)
+                <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1.5 sm:bottom-2.5 sm:left-2.5 sm:right-2.5 sm:gap-2">
+                  <span className="inline-flex max-w-[78%] items-center gap-1 truncate rounded-md bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm sm:rounded-lg sm:px-2.5 sm:py-1 sm:text-xs">
+                    <span className="truncate">{fullName} (Tú)</span>
                     {room.isScreenSharing && (
-                      <span className="rounded bg-electric px-1.5 py-0.5 text-[10px]">Pantalla</span>
+                      <span className="rounded bg-electric px-1 py-0.5 text-[9px] sm:px-1.5 sm:text-[10px]">
+                        Pantalla
+                      </span>
                     )}
                   </span>
                   <span
                     className={cn(
-                      'flex h-7 w-7 items-center justify-center rounded-lg backdrop-blur-sm',
+                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-md backdrop-blur-sm sm:h-7 sm:w-7 sm:rounded-lg',
                       room.audioEnabled ? 'bg-black/60 text-mint' : 'bg-danger/80 text-white',
                     )}
                   >
                     {room.audioEnabled ? (
-                      <Mic className="h-3.5 w-3.5" />
+                      <Mic className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     ) : (
-                      <MicOff className="h-3.5 w-3.5" />
+                      <MicOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     )}
                   </span>
                 </div>
@@ -594,36 +611,36 @@ export function MeetingsPage() {
                 return (
                   <div
                     key={peer.peerId}
-                    className="relative flex min-h-[220px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31]"
+                    className="relative flex h-[112px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#131D31] sm:h-auto sm:min-h-[220px]"
                   >
                     <RemoteParticipantAudio stream={remoteStream} />
                     {hasVideo ? (
                       <MediaStreamVideo stream={remoteStream} />
                     ) : (
-                      <div className="flex flex-col items-center gap-2">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-mint/40 bg-mint/20 font-sans text-lg font-bold text-white">
+                      <div className="flex flex-col items-center gap-1 sm:gap-2">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-mint/40 bg-mint/20 font-sans text-xs font-bold text-white sm:h-16 sm:w-16 sm:text-lg">
                           {getInitials(peer.fullName)}
                         </div>
-                        <span className="text-xs text-slate-300">
-                          {peer.videoEnabled ? 'Conectando cámara...' : peer.roleLabel}
+                        <span className="text-[10px] text-slate-300 sm:text-xs">
+                          {peer.videoEnabled ? 'Conectando...' : peer.roleLabel}
                         </span>
                       </div>
                     )}
 
-                    <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                        {peer.fullName}
+                    <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1.5 sm:bottom-2.5 sm:left-2.5 sm:right-2.5 sm:gap-2">
+                      <span className="inline-flex max-w-[78%] items-center gap-1 truncate rounded-md bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm sm:rounded-lg sm:px-2.5 sm:py-1 sm:text-xs">
+                        <span className="truncate">{peer.fullName}</span>
                       </span>
                       <span
                         className={cn(
-                          'flex h-7 w-7 items-center justify-center rounded-lg backdrop-blur-sm',
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-md backdrop-blur-sm sm:h-7 sm:w-7 sm:rounded-lg',
                           peer.audioEnabled ? 'bg-black/60 text-mint' : 'bg-danger/80 text-white',
                         )}
                       >
                         {peer.audioEnabled ? (
-                          <Mic className="h-3.5 w-3.5" />
+                          <Mic className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         ) : (
-                          <MicOff className="h-3.5 w-3.5" />
+                          <MicOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         )}
                       </span>
                     </div>

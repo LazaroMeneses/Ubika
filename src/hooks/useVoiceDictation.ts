@@ -47,11 +47,13 @@ function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
 export interface UseVoiceDictationOptions {
   onFinalTranscript: (text: string) => void;
   lang?: string;
+  autoRestart?: boolean;
 }
 
 export function useVoiceDictation({
   onFinalTranscript,
   lang = 'es-CO',
+  autoRestart = false,
 }: UseVoiceDictationOptions) {
   const [isSupported] = useState<boolean>(() => Boolean(getSpeechRecognitionCtor()));
   const [isListening, setIsListening] = useState(false);
@@ -59,10 +61,24 @@ export function useVoiceDictation({
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const manualStopRef = useRef(false);
+  const fatalErrorRef = useRef(false);
+  const restartTimerRef = useRef<number | null>(null);
+  const autoRestartRef = useRef(autoRestart);
+  autoRestartRef.current = autoRestart;
   const callbackRef = useRef(onFinalTranscript);
   callbackRef.current = onFinalTranscript;
 
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
+
   const stopListening = useCallback(() => {
+    manualStopRef.current = true;
+    clearRestartTimer();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -73,7 +89,7 @@ export function useVoiceDictation({
     }
     setIsListening(false);
     setInterimText('');
-  }, []);
+  }, [clearRestartTimer]);
 
   const startListening = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
@@ -82,8 +98,19 @@ export function useVoiceDictation({
       return;
     }
 
+    clearRestartTimer();
+    manualStopRef.current = false;
+    fatalErrorRef.current = false;
     setVoiceError(null);
-    stopListening();
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore
+      }
+      recognitionRef.current = null;
+    }
 
     try {
       const instance = new Ctor();
@@ -111,18 +138,27 @@ export function useVoiceDictation({
 
       instance.onerror = (event) => {
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setVoiceError('Permiso de micrófono denegado. Actívalo en el navegador o dispositivo.');
+          fatalErrorRef.current = true;
+          setVoiceError('Permiso de micrófono denegado para transcripción. Actívalo en el navegador.');
         } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
-          setVoiceError('No se pudo capturar el audio. Verifica tu micrófono e inténtalo de nuevo.');
+          setVoiceError('No se pudo capturar el audio para transcripción. Verifica tu micrófono.');
         }
         setIsListening(false);
         setInterimText('');
       };
 
       instance.onend = () => {
+        recognitionRef.current = null;
         setIsListening(false);
         setInterimText('');
-        recognitionRef.current = null;
+
+        if (autoRestartRef.current && !manualStopRef.current && !fatalErrorRef.current) {
+          restartTimerRef.current = window.setTimeout(() => {
+            if (autoRestartRef.current && !manualStopRef.current && !fatalErrorRef.current) {
+              startListening();
+            }
+          }, 350);
+        }
       };
 
       recognitionRef.current = instance;
@@ -132,7 +168,7 @@ export function useVoiceDictation({
       setVoiceError('No fue posible iniciar el micrófono en este entorno.');
       setIsListening(false);
     }
-  }, [lang, stopListening]);
+  }, [clearRestartTimer, lang]);
 
   const toggleListening = useCallback(() => {
     if (isListening) {
@@ -144,6 +180,8 @@ export function useVoiceDictation({
 
   useEffect(() => {
     return () => {
+      manualStopRef.current = true;
+      clearRestartTimer();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -152,13 +190,14 @@ export function useVoiceDictation({
         }
       }
     };
-  }, []);
+  }, [clearRestartTimer]);
 
   return {
     isSupported,
     isListening,
     interimText,
     voiceError,
+    startListening,
     toggleListening,
     stopListening,
   };
