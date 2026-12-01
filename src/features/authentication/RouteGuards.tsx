@@ -116,13 +116,5 @@ export function ProfilesRoute({ children }: { children?: ReactNode }) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  if (
-    import.meta.env.MODE !== 'test' &&
-    typeof window !== 'undefined' &&
-    !window.sessionStorage.getItem('ubika_profile_selected')
-  ) {
-    return <Navigate to="/profiles" replace />;
-  }
-
   return children ? <>{children}</> : <Outlet />;
 }
