@@ -591,10 +591,10 @@ export function MeetingsPage() {
         {/* Main Split: Cinema Video Stage + Live AI Transcript & Shared Notes */}
         <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
           {/* Left: Video Grid + Control Dock */}
-          <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-navy/20 bg-[#0B1220] p-2 sm:p-4 lg:col-span-8">
+          <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-navy/20 bg-[#0B1220] p-2 sm:p-4 lg:col-span-8 lg:max-h-[400px]">
             <div
               className={cn(
-                'grid flex-1 gap-1.5 sm:min-h-[300px] sm:gap-3',
+                'grid flex-1 gap-1.5 sm:min-h-[300px] sm:gap-3 lg:min-h-0 lg:overflow-y-auto',
                 totalTiles === 1 ? 'grid-cols-1' : 'grid-cols-2',
               )}
             >
